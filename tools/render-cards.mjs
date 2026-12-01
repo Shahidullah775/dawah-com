@@ -110,7 +110,7 @@ async function render(page, bismillah, arabic, bengali, ref, footerUrl = FOOTER_
     bBlock.lines.forEach((line, i) => x.fillText(line, SIZE / 2, bY + i * bBlock.lineHeight));
 
     x.fillStyle = "#64766d"; x.font = FB(400, 18);
-    x.fillText("আরবি পাঠ: Tanzil Project (Uthmani 1.1) · tanzil.net", SIZE / 2, SIZE - 185);
+    x.fillText("© 2007–2026 Tanzil Project · Uthmani 1.1 · CC BY 3.0 · tanzil.net", SIZE / 2, SIZE - 185);
     x.fillStyle = "#1f5c46"; x.font = FB(600, 32); x.fillText(ref, SIZE / 2, SIZE - 150);
     x.fillStyle = "#64766d"; x.font = FB(400, 24); x.fillText(footerUrl, SIZE / 2, SIZE - 95);
 
