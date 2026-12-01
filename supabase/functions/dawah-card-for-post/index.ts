@@ -47,7 +47,7 @@ Deno.serve(async (req: Request) => {
   const bengali = displayBengali(String(data.bengali ?? ""));
   const reference = String(data.reference ?? "").trim();
   const caption = bengali && reference
-    ? \`\${bengali}\n\n\${reference}\n\nবাংলা অনুবাদ: QuranEnc — ড. আবূ বকর মুহাম্মদ যাকারিয়া (সংস্করণ ১.১.১)।\n\nআরবি পাঠ: Tanzil Project (Uthmani 1.1) — https://tanzil.net/\`
+    ? \`\${bengali}\n\n\${reference}\n\nবাংলা অনুবাদ: QuranEnc — ড. আবূ বকর মুহাম্মদ যাকারিয়া (সংস্করণ ১.১.১)।\n\nTanzil Quran Text (Uthmani, Version 1.1). Copyright (C) 2007-2026 Tanzil Project. License: CC BY 3.0. Verbatim text only; no changes. Source: https://tanzil.net/ · Updates: https://tanzil.net/updates/\`
     : "";
 
   return out({
