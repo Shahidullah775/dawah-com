@@ -76,7 +76,7 @@ async function render(page, arabic, bengali, ref) {
       return null;
     }
 
-    x.direction = "rtl"; x.fillStyle = "#6b7c72"; x.font = FB(600, 23);
+    x.direction = "ltr"; x.fillStyle = "#6b7c72"; x.font = FB(600, 23);
     x.fillText("আরবি আয়াত", SIZE / 2, 213);
     const aBlock = fitBlock(arabic, FA, 30, 62, 235, 465, 1.45, "rtl");
     if (!aBlock) return { ok: false, reason: "arabic_does_not_fit", arabicFontOk, bengaliFontOk };
