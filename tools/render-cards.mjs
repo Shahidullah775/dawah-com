@@ -7,6 +7,7 @@ const URL_BASE = process.env.SUPABASE_URL;
 const SECRET = process.env.DAWAH_CARD_AUTO_SECRET;
 const API = URL_BASE ? URL_BASE.replace(/\/$/, "") + "/functions/v1/dawah-card-auto" : "";
 const SIZE = 1080;
+const FOOTER_URL = process.env.DAWAH_PUBLIC_URL || "dawah-com-source.vercel.app";
 
 async function call(body) {
   const r = await fetch(API, {
@@ -24,8 +25,8 @@ const PAGE = '<!doctype html><meta charset="utf-8">' +
   '<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600&family=Noto+Naskh+Arabic:wght@400;600&display=swap" rel="stylesheet">' +
   '<body><canvas id="c" width="' + SIZE + '" height="' + SIZE + '"></canvas>';
 
-async function render(page, arabic, bengali, ref) {
-  return page.evaluate(async ({ arabic, bengali, ref, SIZE }) => {
+async function render(page, arabic, bengali, ref, footerUrl = FOOTER_URL) {
+  return page.evaluate(async ({ arabic, bengali, ref, SIZE, footerUrl }) => {
     await document.fonts.load('400 52px "Noto Naskh Arabic"', arabic);
     await document.fonts.load('400 40px "Hind Siliguri"', bengali);
     await document.fonts.load('600 34px "Hind Siliguri"', ref);
@@ -95,7 +96,7 @@ async function render(page, arabic, bengali, ref) {
     bBlock.lines.forEach((line, i) => x.fillText(line, SIZE / 2, bY + i * bBlock.lineHeight));
 
     x.fillStyle = "#1f5c46"; x.font = FB(600, 32); x.fillText(ref, SIZE / 2, SIZE - 150);
-    x.fillStyle = "#64766d"; x.font = FB(400, 30); x.fillText("dawah.com", SIZE / 2, SIZE - 95);
+    x.fillStyle = "#64766d"; x.font = FB(400, 24); x.fillText(footerUrl, SIZE / 2, SIZE - 95);
 
     return {
       ok: true, arabicFontOk, bengaliFontOk,
@@ -103,7 +104,7 @@ async function render(page, arabic, bengali, ref) {
       bengaliPx: bBlock.px, bengaliLines: bBlock.lines.length,
       noTruncation: true,
     };
-  }, { arabic, bengali, ref, SIZE });
+  }, { arabic, bengali, ref, SIZE, footerUrl });
 }
 
 if (process.argv.includes("--smoke")) {
