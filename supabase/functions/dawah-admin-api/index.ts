@@ -55,28 +55,136 @@ Deno.serve(async (req: Request) => {
     if (settingsError || !settings || dashboardError || !dashboard) {
       return json({ error: "Unable to load dashboard", detail: dashboardError?.message ?? settingsError?.message }, 500, origin);
     }
+    const { data: stagedRows, error: stagedError } = await admin
+      .from("dawah_source_staging")
+      .select("id,sura_number,aya_number,arabic_text,bengali_translation,footnotes,reference_text,source_name,source_version,translation_key,review_status,reviewed_by,reviewed_at,source_url,arabic_source")
+      .order("sura_number", { ascending: true })
+      .order("aya_number", { ascending: true })
+      .limit(100);
+    if (stagedError) return json({ error: "Unable to load source staging", detail: stagedError.message }, 500, origin);
+    const { data: hadithStagedRows, error: hadithStagedError } = await admin
+      .from("dawah_hadith_source_staging")
+      .select("id,collection,source_number,source_edition_number,reference_text,arabic_text,canonical_url,source_url,source_name,api_version,data_version,arabic_license,source_status,bengali_translation,translation_source,review_status,fetched_at")
+      .order("collection", { ascending: true })
+      .order("source_number", { ascending: true })
+      .limit(100);
+    // Hadith staging is optional for dashboard login. A staging read failure
+    // must not block the main admin dashboard or password recovery workflow.
+    const { data: hadithImportRows, error: hadithImportError } = await admin.rpc("dawah_hadith_import_status", { p_actor: userData.user.id });
+    if (hadithStagedError) console.error("Hadith source staging unavailable:", hadithStagedError.message);
+    if (hadithImportError) console.error("Hadith import status unavailable:", hadithImportError.message);
     return json({
       user: { id: userData.user.id, email: userData.user.email },
       role: staff.role,
       settings,
       dashboard,
+      staged: stagedRows ?? [],
+      hadith_staged: hadithStagedRows ?? [],
+      hadith_import_status: hadithImportRows ?? [],
     }, 200, origin);
   }
 
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json({ error: "Invalid JSON" }, 400, origin); }
 
+  if (body.action === "import_quran_sura") {
+    const sura = Number(body.sura_number);
+    if (!Number.isInteger(sura) || sura < 1 || sura > 114) return json({ error: "সূরার নম্বর ১–১১৪ হতে হবে" }, 400, origin);
+    try {
+      const api = "https://quranenc.com/api/v1";
+      // Pinned to the verified QuranEnc Bengali Zakaria edition v1.1.1.
+      // The list endpoint currently returns an incomplete filtered list at runtime.
+      const sourceUrl = `${api}/translation/sura/bengali_zakaria/${sura}`;
+      const response = await fetch(sourceUrl);
+      if (!response.ok) return json({ error: "QuranEnc থেকে সূরার তথ্য আনা যায়নি", upstream_status: response.status }, 502, origin);
+      const payload = await response.json();
+      if (!Array.isArray(payload.result) || payload.result.length === 0) return json({ error: "উৎসে আয়াত পাওয়া যায়নি" }, 502, origin);
+      const records = payload.result.map((row: Record<string, unknown>, index: number) => {
+        const aya = Number(row.aya);
+        const globalSequence = Number(row.id);
+        if (Number(row.sura) !== sura || aya !== index + 1 || !Number.isInteger(globalSequence) || globalSequence < 1 ||
+            typeof row.arabic_text !== "string" || !row.arabic_text.trim() ||
+            typeof row.translation !== "string" || !row.translation.trim()) {
+          throw new Error(`আয়াতের উৎস-যাচাই ব্যর্থ: ${index + 1}`);
+        }
+        return {
+          content_type: "quran",
+          source_name: "QuranEnc — Dr. Abu Bakr Muhammad Zakaria",
+          source_url: sourceUrl,
+          source_version: "1.1.1",
+          translation_key: "bengali_zakaria",
+          sura_number: sura,
+          aya_number: aya,
+          arabic_text: row.arabic_text,
+          bengali_translation: row.translation,
+          footnotes: typeof row.footnotes === "string" ? row.footnotes : null,
+          reference_text: `সূরা ${sura}, আয়াত ${aya}`,
+          arabic_source: "QuranEnc API Arabic field — Tanzil Uthmani v1.1 cross-check required before publication",
+          raw_source: row,
+        };
+      });
+      const { data, error } = await admin.from("dawah_source_staging").upsert(records, {
+        onConflict: "source_name,source_version,sura_number,aya_number", ignoreDuplicates: true,
+      }).select("id,sura_number,aya_number");
+      if (error) throw error;
+      await admin.rpc("dawah_log_activity", {
+        p_actor: userData.user.id, p_action: "create",
+        p_details: { area: "quran_source_import", sura_number: sura, received: records.length, newly_staged: data?.length ?? 0 },
+      });
+      return json({ imported: true, sura_number: sura, source_version: "1.1.1", source_verses_received: records.length, newly_staged: data?.length ?? 0 }, 200, origin);
+    } catch (error) {
+      return json({ error: "অনলাইন সংগ্রহ ব্যর্থ", detail: String(error).slice(0, 300) }, 500, origin);
+    }
+  }
+
+  if (body.action === "stage_queue") {
+    const stageId = String(body.id ?? "");
+    const { data: staged, error: stageError } = await admin.from("dawah_source_staging").select("*").eq("id", stageId).eq("review_status", "pending_review").maybeSingle();
+    if (stageError || !staged) return json({ error: "যাচাইয়ের অপেক্ষায় থাকা আয়াতটি পাওয়া যায়নি" }, 404, origin);
+    const globalSequence = Number(staged.raw_source?.id);
+    if (!Number.isInteger(globalSequence) || globalSequence < 1) return json({ error: "আয়াতের ধারাবাহিক ক্রমিক নম্বর যাচাই করা যায়নি" }, 409, origin);
+    const { data: existing } = await admin.from("dawah_content_queue").select("id").eq("content_type", "quran").eq("sequence_no", globalSequence).maybeSingle();
+    if (existing) return json({ error: "এই আয়াতের ক্রমিক নম্বর ইতিমধ্যে প্রকাশনা কিউতে আছে" }, 409, origin);
+    const { data: queued, error: queueError } = await admin.from("dawah_content_queue").insert({
+      content_type: "quran", source_name: "Quran", sequence_no: globalSequence,
+      arabic_text: staged.arabic_text, bengali_translation: staged.bengali_translation,
+      reference_text: staged.reference_text, status: "pending_approval",
+      created_by: userData.user.id, source_links: [staged.source_url],
+      translation_source: `QuranEnc.com — Dr. Abu Bakr Muhammad Zakaria, version ${staged.source_version} (key: ${staged.translation_key})`,
+      arabic_source: staged.arabic_source,
+      footnotes: staged.footnotes,
+    }).select("id").single();
+    if (queueError) return json({ error: "পর্যালোচনা কিউতে পাঠানো যায়নি", detail: queueError.message }, 500, origin);
+    const { error: updateStageError } = await admin.from("dawah_source_staging").update({ review_status: "approved", reviewed_by: userData.user.id, reviewed_at: new Date().toISOString(), linked_queue_id: queued.id }).eq("id", stageId);
+    if (updateStageError) return json({ error: "কিউতে গেছে, তবে সংগ্রহ তালিকার অবস্থা আপডেট হয়নি", queue_id: queued.id }, 500, origin);
+    await admin.rpc("dawah_log_activity", {
+      p_actor: userData.user.id, p_action: "create",
+      p_details: { area: "quran_staging_to_review_queue", staging_id: stageId, queue_id: queued.id, sequence_no: globalSequence },
+    });
+    return json({ queued_for_human_approval: true, queue_id: queued.id }, 200, origin);
+  }
+
   if (["queue_create", "queue_update", "queue_approve", "queue_reject", "queue_schedule"].includes(String(body.action))) {
     const actionMap: Record<string, string> = {
       queue_create: "create", queue_update: "update", queue_approve: "approve",
       queue_reject: "reject", queue_schedule: "schedule",
     };
+    const payload = (body.payload && typeof body.payload === "object") ? body.payload as Record<string, unknown> : {};
     const { data, error } = await admin.rpc("dawah_queue_mutate", {
       p_actor: userData.user.id,
       p_action: actionMap[String(body.action)],
-      p_payload: (body.payload && typeof body.payload === "object") ? body.payload : {},
+      p_payload: payload,
     });
     if (error) return json({ error: error.message }, 400, origin);
+    if (body.action === "queue_create" && body.staging_id) {
+      const queueId = (data as Record<string, unknown>)?.id;
+      const stagingTable = payload.content_type === "hadith" ? "dawah_hadith_source_staging" : "dawah_source_staging";
+      const { error: linkError } = await admin.from(stagingTable).update({
+        review_status: "approved", reviewed_by: userData.user.id,
+        reviewed_at: new Date().toISOString(), linked_queue_id: queueId,
+      }).eq("id", String(body.staging_id)).eq("review_status", "pending_review");
+      if (linkError) return json({ error: "কিউ তৈরি হয়েছে, তবে উৎস রেকর্ডের সঙ্গে সংযোগ করা যায়নি", queue_id: queueId, detail: linkError.message }, 500, origin);
+    }
     await admin.rpc("dawah_log_activity", {
       p_actor: userData.user.id, p_action: actionMap[String(body.action)],
       p_details: { content_id: (data as Record<string, unknown>)?.id ?? null },
