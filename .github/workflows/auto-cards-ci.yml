@@ -16,3 +16,7 @@ jobs:
         run: node --check tools/render-cards.mjs
       - name: Test text preservation
         run: node --test tools/card-text.test.mjs
+      - name: Install Playwright for offline smoke test
+        run: npm install --no-save playwright@1.49.1 && npx playwright install --with-deps chromium
+      - name: Render a sample Arabic and Bengali card without Supabase
+        run: node tools/render-cards.mjs --smoke
