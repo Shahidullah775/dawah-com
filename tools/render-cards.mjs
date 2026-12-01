@@ -5,11 +5,7 @@ import { prepareArabic, prepareBengali } from "./card-text.mjs";
 
 const URL_BASE = process.env.SUPABASE_URL;
 const SECRET = process.env.DAWAH_CARD_AUTO_SECRET;
-if (!URL_BASE || !SECRET) {
-  console.error("missing SUPABASE_URL / DAWAH_CARD_AUTO_SECRET");
-  process.exit(2);
-}
-const API = URL_BASE.replace(/\/$/, "") + "/functions/v1/dawah-card-auto";
+const API = URL_BASE ? URL_BASE.replace(/\/$/, "") + "/functions/v1/dawah-card-auto" : "";
 const SIZE = 1080;
 
 async function call(body) {
@@ -108,6 +104,30 @@ async function render(page, arabic, bengali, ref) {
       noTruncation: true,
     };
   }, { arabic, bengali, ref, SIZE });
+}
+
+if (process.argv.includes("--smoke")) {
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: SIZE, height: SIZE } });
+  await page.setContent(PAGE, { waitUntil: "networkidle" });
+  const result = await render(
+    page,
+    "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
+    "পরম করুণাময়, অসীম দয়ালু আল্লাহর নামে [১]",
+    "সূরা আল-ফাতিহা, আয়াত ১"
+  );
+  await browser.close();
+  if (!result.ok || !result.arabicFontOk || !result.bengaliFontOk || !result.noTruncation) {
+    console.error("card render smoke test failed: " + JSON.stringify(result));
+    process.exit(1);
+  }
+  console.log("card render smoke test passed; Arabic=" + result.arabicPx + "px; Bengali=" + result.bengaliPx + "px");
+  process.exit(0);
+}
+
+if (!URL_BASE || !SECRET) {
+  console.error("missing SUPABASE_URL / DAWAH_CARD_AUTO_SECRET");
+  process.exit(2);
 }
 
 const response = await call({ action: "pending", limit: Number(process.env.LIMIT || 3) });
