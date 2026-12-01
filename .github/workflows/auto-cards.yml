@@ -23,3 +23,4 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           DAWAH_CARD_AUTO_SECRET: ${{ secrets.DAWAH_CARD_AUTO_SECRET }}
+          DAWAH_PUBLIC_URL: dawah-com-source.vercel.app
