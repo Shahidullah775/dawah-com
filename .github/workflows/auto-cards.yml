@@ -12,6 +12,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
+      - name: Check renderer syntax
+        run: node --check tools/render-cards.mjs
       - name: Verify source-text preservation tests
         run: node --test tools/card-text.test.mjs
       - name: Install renderer
