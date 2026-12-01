@@ -46,12 +46,16 @@ async function render(page, text, ref) {
     x.lineWidth = 2;
     x.strokeRect(48, 48, SIZE - 96, SIZE - 96);
 
-    // Text wordmark at the top; website address is repeated in the footer.
+    // Simple brand mark and wordmark at the top; website address is repeated in the footer.
     x.textAlign = "center"; x.textBaseline = "alphabetic";
-    x.fillStyle = "#1f5c46"; x.font = F(600, 42);
-    x.fillText("DAWAH", SIZE / 2, 125);
+    x.beginPath(); x.arc(SIZE / 2, 82, 23, 0, Math.PI * 2);
+    x.fillStyle = "#1f5c46"; x.fill();
+    x.fillStyle = "#ffffff"; x.font = F(600, 28);
+    x.fillText("D", SIZE / 2, 92);
+    x.fillStyle = "#1f5c46"; x.font = F(600, 38);
+    x.fillText("DAWAH", SIZE / 2, 145);
     x.strokeStyle = "#d7e4dc"; x.lineWidth = 2;
-    x.beginPath(); x.moveTo(SIZE / 2 - 95, 151); x.lineTo(SIZE / 2 + 95, 151); x.stroke();
+    x.beginPath(); x.moveTo(SIZE / 2 - 95, 170); x.lineTo(SIZE / 2 + 95, 170); x.stroke();
 
     function wrap(px) {
       x.font = F(400, px);
