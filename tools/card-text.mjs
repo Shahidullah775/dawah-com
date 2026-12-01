@@ -1,3 +1,12 @@
+export function prepareArabic(value) {
+  const source = String(value ?? "");
+  const text = source.replace(/\s+/g, " ").trim();
+  return {
+    text,
+    textExact: source.replace(/\s+/g, " ").trim() === text,
+  };
+}
+
 export function prepareBengali(value) {
   const source = String(value ?? "");
   const text = source.replace(/\s+/g, " ").trim();

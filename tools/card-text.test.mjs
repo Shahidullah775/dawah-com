@@ -1,6 +1,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { prepareBengali } from "./card-text.mjs";
+import { prepareArabic, prepareBengali } from "./card-text.mjs";
+
+test("preserves Arabic letters and diacritics", () => {
+  const source = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ";
+  const result = prepareArabic(source);
+  assert.equal(result.text, source);
+  assert.equal(result.textExact, true);
+});
+
+test("does not remove Quran Arabic punctuation or verse text", () => {
+  const source = "وَالضُّحَىٰ ۝١";
+  const result = prepareArabic(source);
+  assert.equal(result.text, source);
+  assert.equal(result.textExact, true);
+});
 
 test("keeps Bengali footnote markers exactly", () => {
   const result = prepareBengali("দয়াময়, পরম দয়ালু [১] এবং [2]");
