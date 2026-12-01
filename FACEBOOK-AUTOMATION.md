@@ -1,141 +1,89 @@
-# Dawah.com Facebook Automation — Implementation Status
+# Dawah Facebook Automation — Current Implementation and Launch Gate
 
-Last verified: 2026-11-24
+Last verified: 2026-12-01  
+Production project: \`dawah-com-source\`  
+Current production hostname: https://dawah-com-source.vercel.app  
+GitHub: https://github.com/Shahidullah775/dawah-com
 
-## Confirmed working
-- Facebook Page: Dawah.com (Page ID: 1474802262379886); published and can_post=true.
-- Make Facebook Pages connection is healthy (connection 13348261).
-- A controlled test post and comment were created successfully; test post ID: 1474802262379886_122095983891564645.
-- Worker API test through Make returned HTTP 200 and `{"status":"paused"}`, confirming the authenticated request reached the worker while automation was disabled.
-- Supabase Edge Function `dawah-autopost-worker` is ACTIVE, version 7, verify_jwt=false, protected by the `x-dawah-worker-secret` header.
-- Make Scheduled Publisher scenario 8765714 is inactive and contains the guarded photocard lookup → CreatePostWithPhotos → record_post → confirm route, plus a no-card release route. Comment Queue Dispatcher scenario 8766765 is active. Worker verification scenario 8765326 and Facebook test scenarios 8764810, 8764707 and 8764674 are inactive.
-- GitHub repository: https://github.com/Shahidullah775/dawah-com
+## Live infrastructure
 
-## Safety state — do not enable live publishing yet
-- Supabase `private.dawah_settings`: publishing_mode=approval, timezone=Asia/Dhaka, automation_enabled=false.
-- Production content queue: 3,788 records (3,785 approved, 2 published, 1 failed). The failed record's Facebook post ID is still present only in its error text; do not retry it until that existing post is independently checked.
-- Four DB slots are enabled: quran_stream, bukhari, dhuhr_muslim, tirmidhi.
-- `pg_cron` is installed in `pg_catalog`; `pg_net` is installed in `public` and is flagged by the Supabase advisor; `supabase_vault` is installed in `vault`.
-- Do not enable automation or create live posts until the complete scheduler, source-verified content, retry/idempotency and end-to-end verification are implemented.
-- Never share or commit the worker secret or Supabase service-role key. The worker secret is stored in Supabase Edge Function Secrets and the matching Make API-key connection was approved by the owner.
+- Supabase project: \`hcanzohgtnzhchjnwfdw\`.
+- Make Scheduled Publisher: scenario \`8765714\`, active. It claims an approved queue item, fetches the approved photocard URL, publishes through Facebook Pages \`CreatePostWithPhotos\`, records the real post ID, and confirms publication. The no-card branch releases the claim.
+- Make Comment Dispatcher: scenario \`8766765\`, active. It claims due comment jobs, creates Facebook Page comments, and records the actual comment IDs. The retry path recognizes previously recorded comment IDs to avoid duplicate comments.
+- Facebook Page connection used by Make: connection \`13348261\`, status \`ok\`; Page ID \`1474802262379886\`.
+- Supabase Edge Functions for the worker, admin API, card lookup and public cards are deployed. The source-preserving caption and Bismillah-aware changes are in the current GitHub implementation branch and must pass CI and be deployed before launch.
+- Supabase Storage bucket \`dawah-cards\` exists and is private; PNG/JPEG uploads are allowed. Cards are shared through short-lived signed URLs.
+- The Make Publisher scenario's Facebook module is configured and connected. No new Facebook connection is currently required.
 
-## Daily schedule (Asia/Dhaka)
-- Quran shared sequential stream: 05:45, 16:45, 20:45.
-- Sahih al-Bukhari: 09:00.
-- Sahih Muslim: 13:45.
-- Jami at-Tirmidhi: 18:15.
+## Launch is intentionally paused
 
-## Quran publishing specification — owner-approved
-- The Quran sequence begins at Surah Al-Fatiha 1:1 and proceeds continuously, verse by verse, across the three daily Quran slots.
-- The sequence advances only after the Facebook post and every required comment are successfully created, their actual Facebook IDs are recorded, and the database confirmation succeeds.
-- Photo card (when card work resumes): Arabic ayah plus a concise, accurate Bengali tafsir/core message; keep the design readable and uncluttered.
-- Main caption: Arabic ayah and surah/ayah reference. Include Bengali translation in the caption if it is short enough; otherwise place it in a comment.
-- Required Quran comments, each as a separate Facebook comment:
-  1. London Academy Bengali Quran translation.
-  2. Tafhim-ul-Quran explanation.
-  3. Tafsir Ibn Kathir explanation.
-  4. A link to another reliable tafsir/source.
-  5. A second separate link to another reliable tafsir/source.
-- Do not invent Arabic, translation, tafsir, source attribution or URLs. Verify the source text and reference before queueing.
-- Copyright: do not reproduce long protected Bengali translations or tafsir passages verbatim without permission or an open licence. Use permitted short excerpts and accurate summaries with links unless reuse rights are verified. Do not label a summary as a verbatim quotation.
+Supabase \`private.dawah_settings.automation_enabled=false\`; publishing mode is \`approval\`; timezone is \`Asia/Dhaka\`. Do not turn this on automatically. It is the final live-publishing switch.
 
-## Hadith publishing specification
-- Separate sequential streams for Sahih al-Bukhari, Sahih Muslim and Jami at-Tirmidhi at their respective schedule times.
-- Caption: verified Arabic hadith text, Bengali translation, collection and exact reference.
-- Hadith comments and commentary must be source-verified and rights-cleared. Do not invent narrations, numbering or source links.
+The publisher worker returns \`paused\` while this setting is false. A Make execution marked “success” can therefore mean only that the authenticated worker call completed; it does not mean a Facebook post was published.
 
-## Worker API (deployed version 4)
-Endpoint: `https://hcanzohgtnzhchjnwfdw.supabase.co/functions/v1/dawah-autopost-worker`
-Every request is POST JSON and must include `x-dawah-worker-secret`.
-- `claim`: accepts slot_id quran_stream, bukhari, dhuhr_muslim or tirmidhi.
-- `record_post`: records the real Facebook post ID against queue_id and claim_token.
-- `record_comment`: accepts comment_number 1 through 5 and records each real Facebook comment ID.
-- `confirm`: requires all five recorded comments for Quran items; requires two recorded comments for hadith items. The sequence advances only after confirmation succeeds.
-- `release`: releases a failed claim with an error message.
+### Current queue and source state
 
-## Verified database changes (migration 005)
-- Added `external_comment_three_id`, `external_comment_four_id`, and `external_comment_five_id` to the private queue.
-- Extended the private comment-recording RPC to accept comment numbers 1–5 with claim-token and ID-conflict checks.
-- Updated `public.dawah_confirm_publish`: Quran requires all five comment IDs; hadith requires two. It remains SECURITY INVOKER and service_role-only.
-- Verification confirmed anon and authenticated cannot execute the confirmation function; service_role can. Function security mode is SECURITY INVOKER.
-- The private `dawah_record_comment` RPC retains its pre-existing SECURITY DEFINER mode and service_role-only execution. It was not broadened to public roles.
-- RLS is enabled on operational tables. Keep private queue and staff tables inaccessible to anon/authenticated; do not loosen policies to make the worker work.
+- Quran source staging: 6,236 verses.
+- Quran queue: 6,233 pending human approval, 2 previously published, 1 failed.
+- The next Quran slot sequence is 3. The failed sequence-3 record contains a Facebook post ID only in its error text, while \`external_post_id\` is null. Do not retry or skip it until the existing Facebook Page post is independently checked and the row is reconciled.
+- The full Tanzil Uthmani 1.1 source is pinned and SHA-verified. All 6,236 staging records have the Tanzil Arabic source and per-ayah evidence link; 6,233 pending Quran queue records have the same verified source metadata.
+- Bengali translation, footnotes and reference still require human editorial review. Automated Arabic source verification is not the same as editorial approval.
+- Hadith staging currently contains candidate Arabic/Bengali editions from the Fawaz Ahmed Hadith API. Dataset-level rights, translator attribution and exact numbering alignment are not independently verified. Zero Hadith records are approved. Hadith publishing must remain blocked.
 
-## Remaining implementation
-1. Build the scheduled orchestration for all six daily times using the existing Make Facebook and secure worker connections.
-2. Add idempotent retry/recovery behavior so recorded post/comment IDs are reused and never duplicated.
-3. Verify Quran and hadith source texts, exact references, translation source and copyright/reuse permissions before seeding records.
-4. Run an end-to-end test without publishing to the public Page where possible; then perform a specifically approved controlled test.
-5. Keep `automation_enabled=false` until the owner explicitly authorizes launch.
+## Daily publishing schedule — Asia/Dhaka
 
-## Security notes
-- The worker uses the Supabase service-role key only inside its server-side Edge Function environment; never expose it to Make or the browser.
-- The worker's custom secret must remain outside GitHub, chat messages and plain scenario fields.
-- Do not change `public.dawah_confirm_publish` to SECURITY DEFINER.
+| Stream | Local time |
+|---|---:|
+| Quran shared sequence | 05:45 |
+| Sahih al-Bukhari | 09:00 |
+| Sahih Muslim | 13:45 |
+| Quran shared sequence | 16:45 |
+| Jami at-Tirmidhi | 18:15 |
+| Quran shared sequence | 20:45 |
 
-## Admin Panel origin fix — 2026-11-24
-- The production site domain `https://dawah-com-source.vercel.app` was missing from the CORS allowlists in the deployed admin API and first-admin bootstrap function.
-- Updated and redeployed `dawah-admin-api` to ACTIVE version 8 and `dawah-bootstrap-admin` to ACTIVE version 3. The production origin is now explicitly allowed; the moderator invitation redirect and fallback origin use the current production domain.
-- Both deployed Edge Function source files are now version-controlled at `supabase/functions/dawah-admin-api/index.ts` and `supabase/functions/dawah-bootstrap-admin/index.ts`.
-- Read-back verification confirmed both deployed functions contain the production domain. A full browser login and dashboard interaction test still requires an authenticated admin session and has not yet been completed.
+The corresponding Supabase cron jobs are active. The comment dispatcher cron checks due jobs every minute, but the global automation switch currently prevents live posting.
 
-## Retry recovery improvement — 2026-11-24
-- Applied database migration `20261123221750_return_all_recorded_comment_ids_from_worker_claim`.
-- The worker claim response now returns previously recorded Facebook comment IDs 1–5, in addition to the existing post ID and first two comment IDs. This is required for a retry workflow to detect completed steps and avoid reposting comments that already succeeded.
-- Verified the updated private claim function retains its existing SECURITY DEFINER + empty search_path + service_role guard. anon and authenticated cannot execute it; service_role can.
-- The database migration is version-controlled in `supabase/migrations/20261123221750_return_all_recorded_comment_ids_from_worker_claim.sql`.
-- This improves the recovery data contract; the full Make publisher flow and end-to-end retry test are still pending.
+## Quran source and card rules
 
+- Arabic source: Tanzil Quran Text, Uthmani 1.1; CC BY 3.0; Copyright (C) 2007-2026 Tanzil Project.
+- Pinned SHA-256: \`ac0724796cbbda0f4801470fbbd11d0f3c5802067bae0493466d0128b0c667af\`.
+- The complete Tanzil source file and copyright block are stored privately in Supabase. Each verse has a per-ayah evidence URL.
+- The original Tanzil line is preserved in \`tanzil_arabic_text\`. The Bismillah is displayed as a separate line for surahs 2–8 and 10–114; the verse-only text is in \`arabic_text\`. The combined displayed text preserves the source words and order.
+- Bengali translation: QuranEnc, Dr. Abu Bakr Muhammad Zakaria, version 1.1.1. Preserve every footnote marker and leading verse number. Never strip, paraphrase or truncate source text for a card or Facebook caption.
+- One selected ayah per card. White 1080×1080 card, DAWAH wordmark at top, Bismillah (when present), complete Arabic verse, complete Bengali translation, Tanzil copyright/version/license credit, reference, and the current production hostname.
+- The deterministic renderer uses Chromium/Playwright and no AI or paid generation API. It blocks export if Arabic/Bengali text does not fit or if footnote/source gates fail.
+- Card storage is private. The publisher receives a short-lived signed image URL only for an approved card whose content hash still matches the queue item.
+- Facebook caption preserves the Bengali text and footnote markers, includes the exact reference and source attribution. Separate comment jobs carry the Arabic source, footnotes/translation source, Tafhim-ul-Quran, Ibn Kathir, and the Tanzil copyright/license notice.
 
-## Admin content editor update — 2026-11-24
-- Added separate Admin Panel inputs for Tafhim-ul-Quran, Tafsir Ibn Kathir, two additional editorial/source notes, external tafsir URLs, Bengali translation provenance, and Arabic text source/version.
-- Queue create/update now persists these fields to their matching private queue columns; the dashboard RPC returns them so editors can reopen and revise the full record.
-- Database migration: `20261123222832_dawah_admin_content_sources_fields` (applied and verified).
-- This closes a data-entry gap: the previous form only saved the generic commentary field and silently omitted the dedicated tafsir/source fields needed by the planned comment workflow.
-- No production content was inserted. Queue count remains zero, and automation remains disabled.
+## Hadith publication rules
 
-## Photo card image for Facebook posts — guarded route configured, scenario inactive
-- `dawah-card-for-post` is deployed and read-only. It returns a short-lived signed image URL only for the newest approved card whose source record is unchanged.
-- Make scenario 8765714 now calls the lookup after a successful queue claim. When `image_url` exists, module 22 (`facebook-pages:CreatePostWithPhotos`) publishes the image with the Bengali caption; the post ID is recorded and the worker confirmation follows. When no approved image exists, module 23 releases the claim without publishing. The old text-only fallback is not used on this route.
-- The scenario is still inactive. There are currently zero photo cards, zero approved photo cards, and no verified end-to-end photocard post. Do not activate or publish until an administrator has created and approved a card and the owner authorizes a controlled test.
-- A prior failed queue row contains a Facebook post ID in `error_message` but `external_post_id` is null. Do not retry it until the Facebook post is independently checked and the row is reconciled.
+- Separate sequential streams: Sahih al-Bukhari, Sahih Muslim and Jami at-Tirmidhi.
+- No Hadith may be approved or published until the exact Arabic source, collection numbering, Bengali translator attribution, dataset-level redistribution rights and scholar/editorial review are evidenced.
+- Do not treat a repository-level Unlicense as proof that every underlying Hadith dataset is freely redistributable.
+- Do not infer Bengali/Arabic alignment from matching numeric IDs.
 
+## Important database safeguards
 
-## Comment retry recovery — 2026-11-24
-- Applied migration `20261124161108_recover_comment_jobs_with_recorded_external_id`.
-- If a comment job is reclaimed after its Facebook comment ID was already persisted, the claim RPC now marks it posted and returns `already_posted`; the Make dispatcher only creates a comment for `status=claimed`, so it will not publish that same comment again.
-- The function remains SECURITY DEFINER with an empty search_path and an explicit service_role check. Verification confirmed all 8 existing comment jobs are posted and have a Facebook comment ID.
-- This closes the retry window after the external comment ID has been saved. A failure between Facebook accepting a comment and the subsequent ID-persistence request still requires reconciliation; no client-side idempotency key is available from Facebook Pages CreateComment.
+- \`dawah_queue_mutate\` now loads the target row before approve/schedule checks. Rejection remains possible even when source verification is missing.
+- Quran approval/scheduling/publication requires the pinned Tanzil version and SHA-256, a per-ayah evidence URL and human review.
+- Hadith approval/scheduling/publication requires source-rights verification and a rights-evidence URL, as well as human review.
+- Editing the Arabic text invalidates its source-verification flag and evidence URL.
+- The publisher claim function only claims human-reviewed, source-verified content.
+- The card content hash includes the Bismillah segment and Tanzil source metadata; a changed source invalidates an old card.
+- The confirmation transaction inserts Bismillah and source provenance into public content and enqueues the required separate comments. Sequence advancement occurs only after all required comment IDs are recorded and confirmation succeeds.
+- Private queue, import-control and staff tables remain inaccessible to anon/authenticated users. Do not loosen RLS to make the browser work.
+- Never expose or commit the Supabase service-role key, worker secret, Facebook access token or webhook secret.
 
+## Remaining launch blockers
 
-## Quran reference normalization — 2026-11-24
-- Normalized 3,788 Quran queue references to Bengali surah names and ayah numbers using QuranEnc's official Bengali surah-name endpoint (`sowar_names?iso_code=bn`, all 114 names).
-- Arabic Quran text and Bengali translation were not changed by this update; only the reference label was normalized.
-- Applied migration `20261124161254_normalize_quran_surah_references` so the change is version-controlled and reproducible.
+1. Reconcile the failed Quran sequence 3 against the actual Facebook Page post before retrying or advancing.
+2. Finish human review of the Bengali translation, footnotes and references for the next Quran items. Staging is delivered in batches of 100; the admin API now selects only pending-review rows so the next batch appears after staging.
+3. Resolve Hadith dataset rights, translator attribution and exact numbering alignment; otherwise keep all Hadith slots blocked.
+4. Merge and deploy the current source-preserving admin, card-renderer, publisher-caption and public source-disclosure updates; verify the deployed function versions match GitHub.
+5. Run a no-publish end-to-end test of card generation, signed URL lookup, publisher claim/release, comment dispatch and retry recovery.
+6. Obtain explicit owner authorization for one controlled Facebook test post before enabling live automation.
+7. Only after the controlled test is reconciled, enable the global automation switch and monitor the six daily slots.
 
+## Domain note
 
-## Owner-approved Quran card, caption and comment format — 2026-11-25
-This section supersedes the earlier Quran publishing specification above wherever they conflict.
-
-### One verse, one photocard
-- Publish exactly one photocard per selected Quran queue item. Never split one ayah across multiple cards.
-- The photocard must contain the complete Bengali translation of the selected ayah, sourced unchanged from the verified database record. Never truncate, paraphrase, or display only a fragment.
-- Short ayah: use the complete Bengali translation and, when it fits cleanly, the complete Arabic ayah as well.
-- Long ayah: use a dedicated Bengali-first layout with more room (portrait 4:5 preferred); omit Arabic from the image. Keep the complete Bengali translation readable. If it cannot fit at a legible size, block export for redesign rather than clipping or splitting it.
-- The card must not use an AI-generated rendering of Quran text. AI may create only text-free backgrounds.
-
-### Facebook caption
-- Arabic Quran text does not go in the main caption.
-- For a normal/short selected ayah, the caption includes the Bengali translation and reference for the selected ayah plus the immediately preceding and following ayahs (three consecutive ayahs total), each clearly identified by its own reference.
-- For a long selected ayah, the caption includes the complete Bengali translation and reference of the selected ayah only. Do not add neighbouring ayahs if that would make the caption unwieldy.
-- Never cut an ayah mid-sentence or present a fragment as the complete ayah.
-
-### Facebook comments
-- Put the verified Arabic original text in a Facebook comment, not in the caption. For a selected ayah, include its Arabic text and, where available and verified, the Arabic text of the preceding and following ayahs as context.
-- Keep the required Bengali tafsir/source notes and the two separately linked reliable tafsir references in comments, using the source-specific fields and verified URLs. Do not fabricate or misattribute commentary.
-- Preserve separate comment jobs and record each actual Facebook comment ID before confirming publication. The post sequence must not advance until all required comments succeed.
-- Copyright and source-verification rules above remain in force. If neighbouring ayah text or its source cannot be verified, omit it rather than guess.
-
-### Implementation gate
-- The card studio now selects a Bengali-first 4:5 editorial layout and suppresses Arabic on Quran records whose Bengali translation exceeds 130 characters. This is a starting heuristic; human review must confirm legibility and the complete text before approval.
-- The caption/comment composition and Make publishing mappings still require implementation and end-to-end verification. Keep live automation disabled until those changes are verified.
+The Vercel project currently has only \`dawah-com-source.vercel.app\` attached. \`dawah.com\` is not attached to this Vercel project and currently leads to a domain-parking page. Cards therefore use the verified production hostname until the owner connects a domain they control. Do not direct users to \`dawah.com\` as the live website until ownership and DNS are verified.
