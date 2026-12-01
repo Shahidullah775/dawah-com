@@ -57,7 +57,8 @@ Deno.serve(async (req: Request) => {
     }
     const { data: stagedRows, error: stagedError } = await admin
       .from("dawah_source_staging")
-      .select("id,sura_number,aya_number,arabic_text,bengali_translation,footnotes,reference_text,source_name,source_version,translation_key,review_status,reviewed_by,reviewed_at,source_url,arabic_source")
+      .select("id,sura_number,aya_number,arabic_text,source_arabic_text,tanzil_arabic_text,bismillah_text,arabic_source_verified,arabic_source_evidence_url,arabic_source_sha256,arabic_source_version,bengali_translation,footnotes,reference_text,source_name,source_version,translation_key,review_status,reviewed_by,reviewed_at,source_url,arabic_source")
+      .eq("review_status", "pending_review")
       .order("sura_number", { ascending: true })
       .order("aya_number", { ascending: true })
       .limit(100);
@@ -99,12 +100,19 @@ Deno.serve(async (req: Request) => {
       if (!response.ok) return json({ error: "QuranEnc থেকে সূরার তথ্য আনা যায়নি", upstream_status: response.status }, 502, origin);
       const payload = await response.json();
       if (!Array.isArray(payload.result) || payload.result.length === 0) return json({ error: "উৎসে আয়াত পাওয়া যায়নি" }, 502, origin);
+      const { data: tanzilRows, error: tanzilError } = await admin.rpc("dawah_tanzil_get_sura", { p_sura: sura });
+      if (tanzilError || !Array.isArray(tanzilRows) || tanzilRows.length !== payload.result.length) {
+        throw new Error("Tanzil Uthmani 1.1 reference is unavailable or incomplete for this surah");
+      }
+      const tanzilByAya = new Map(tanzilRows.map((item: Record<string, unknown>) => [Number(item.aya_number), item]));
       const records = payload.result.map((row: Record<string, unknown>, index: number) => {
         const aya = Number(row.aya);
         const globalSequence = Number(row.id);
+        const tanzil = tanzilByAya.get(aya) as Record<string, unknown> | undefined;
         if (Number(row.sura) !== sura || aya !== index + 1 || !Number.isInteger(globalSequence) || globalSequence < 1 ||
             typeof row.arabic_text !== "string" || !row.arabic_text.trim() ||
-            typeof row.translation !== "string" || !row.translation.trim()) {
+            typeof row.translation !== "string" || !row.translation.trim() ||
+            !tanzil || typeof tanzil.arabic_text !== "string" || !tanzil.arabic_text.trim()) {
           throw new Error(`আয়াতের উৎস-যাচাই ব্যর্থ: ${index + 1}`);
         }
         return {
@@ -115,11 +123,18 @@ Deno.serve(async (req: Request) => {
           translation_key: "bengali_zakaria",
           sura_number: sura,
           aya_number: aya,
-          arabic_text: row.arabic_text,
+          arabic_text: tanzil.arabic_text,
+          source_arabic_text: row.arabic_text,
+          tanzil_arabic_text: tanzil.tanzil_arabic_text,
+          bismillah_text: tanzil.bismillah_text,
+          arabic_source: "Tanzil Quran Text (Uthmani 1.1; CC BY 3.0), verbatim source; Bismillah segmented separately",
+          arabic_source_verified: true,
+          arabic_source_evidence_url: tanzil.arabic_source_evidence_url,
+          arabic_source_sha256: tanzil.arabic_source_sha256,
+          arabic_source_version: tanzil.arabic_source_version,
           bengali_translation: row.translation,
           footnotes: typeof row.footnotes === "string" ? row.footnotes : null,
           reference_text: `সূরা ${sura}, আয়াত ${aya}`,
-          arabic_source: "QuranEnc API Arabic field — Tanzil Uthmani v1.1 cross-check required before publication",
           raw_source: row,
         };
       });
@@ -147,9 +162,16 @@ Deno.serve(async (req: Request) => {
     if (existing) return json({ error: "এই আয়াতের ক্রমিক নম্বর ইতিমধ্যে প্রকাশনা কিউতে আছে" }, 409, origin);
     const { data: queued, error: queueError } = await admin.from("dawah_content_queue").insert({
       content_type: "quran", source_name: "Quran", sequence_no: globalSequence,
-      arabic_text: staged.arabic_text, bengali_translation: staged.bengali_translation,
+      arabic_text: staged.arabic_text, bismillah_text: staged.bismillah_text,
+      tanzil_arabic_text: staged.tanzil_arabic_text, source_arabic_text: staged.source_arabic_text,
+      arabic_source_verified: staged.arabic_source_verified === true,
+      arabic_source_evidence_url: staged.arabic_source_evidence_url,
+      arabic_source_sha256: staged.arabic_source_sha256,
+      arabic_source_version: staged.arabic_source_version,
+      bengali_translation: staged.bengali_translation,
       reference_text: staged.reference_text, status: "pending_approval",
-      created_by: userData.user.id, source_links: [staged.source_url],
+      created_by: userData.user.id,
+      source_links: [...new Set([staged.source_url, staged.arabic_source_evidence_url, "https://tanzil.net/"].filter(Boolean))],
       translation_source: `QuranEnc.com — Dr. Abu Bakr Muhammad Zakaria, version ${staged.source_version} (key: ${staged.translation_key})`,
       arabic_source: staged.arabic_source,
       footnotes: staged.footnotes,
