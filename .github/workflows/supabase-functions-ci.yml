@@ -1,0 +1,24 @@
+name: Supabase functions CI
+on:
+  pull_request:
+    paths:
+      - "supabase/functions/dawah-admin-api/**"
+      - "supabase/functions/dawah-card-for-post/**"
+      - "supabase/functions/dawah-public-cards/**"
+      - "supabase/functions/dawah-quran-auto-collector/**"
+      - "supabase/migrations/**"
+jobs:
+  typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check changed Edge Functions
+        run: |
+          deno check \
+            supabase/functions/dawah-admin-api/index.ts \
+            supabase/functions/dawah-card-for-post/index.ts \
+            supabase/functions/dawah-public-cards/index.ts \
+            supabase/functions/dawah-quran-auto-collector/index.ts
