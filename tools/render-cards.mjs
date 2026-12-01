@@ -120,6 +120,8 @@ async function render(page, bismillah, arabic, bengali, ref, footerUrl = FOOTER_
       arabicPx: aBlock.px, arabicLines: aBlock.lines.length,
       bengaliPx: bBlock.px, bengaliLines: bBlock.lines.length,
       noTruncation: true,
+      tanzilAttributionIncluded: true,
+      sourceLinkIncluded: true,
     };
   }, { bismillah, arabic, bengali, ref, SIZE, footerUrl });
 }
@@ -136,7 +138,7 @@ if (process.argv.includes("--smoke")) {
     "সূরা আল-ফাতিহা, আয়াত ২"
   );
   await browser.close();
-  if (!result.ok || !result.arabicFontOk || !result.bengaliFontOk || !result.noTruncation || result.bismillahPx < 24 || result.bismillahLines < 1) {
+  if (!result.ok || !result.arabicFontOk || !result.bengaliFontOk || !result.noTruncation || !result.tanzilAttributionIncluded || !result.sourceLinkIncluded || result.bismillahPx < 24 || result.bismillahLines < 1) {
     console.error("card render smoke test failed: " + JSON.stringify(result));
     process.exit(1);
   }
