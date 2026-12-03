@@ -1,13 +1,15 @@
 # Dawah Facebook Automation — Current Implementation and Launch Gate
 
-Last verified: 2026-12-01  
-Production project: \`dawah-com-source\`  
-Current production hostname: https://dawah-com-source.vercel.app  
+Last verified: 2026-12-03  
+Target production project: \`dawah-com-source\` (Git-connected to this repository)  
+Current live legacy hostname: https://dawah-com.vercel.app  
+Target hostname after merge and production deployment: https://dawah-com-source.vercel.app  
 GitHub: https://github.com/Shahidullah775/dawah-com
 
 ## Live infrastructure
 
 - Supabase project: \`hcanzohgtnzhchjnwfdw\`.
+- Vercel audit: the Git-connected \`dawah-com-source\` project currently has preview deployments only; its project domain has no production alias yet. The separate legacy \`dawah-com\` project has the existing production alias \`dawah-com.vercel.app\` and is not the Git-connected target. Merge and verify the new project's production deployment before treating \`dawah-com-source.vercel.app\` as live.
 - Make Scheduled Publisher: scenario \`8765714\`, active. It claims an approved queue item, fetches the approved photocard URL, publishes through Facebook Pages \`CreatePostWithPhotos\`, records the real post ID, and confirms publication. The no-card branch releases the claim.
 - Make Comment Dispatcher: scenario \`8766765\`, active. It claims due comment jobs, creates Facebook Page comments, and records the actual comment IDs. The retry path recognizes previously recorded comment IDs to avoid duplicate comments.
 - Facebook Page connection used by Make: connection \`13348261\`, status \`ok\`; Page ID \`1474802262379886\`.
@@ -88,4 +90,4 @@ The corresponding Supabase cron jobs are active. The comment dispatcher cron che
 
 ## Domain note
 
-The Vercel project currently has only \`dawah-com-source.vercel.app\` attached. \`dawah.com\` is not attached to this Vercel project and currently leads to a domain-parking page. Cards therefore use the verified production hostname until the owner connects a domain they control. Do not direct users to \`dawah.com\` as the live website until ownership and DNS are verified.
+The Git-connected \`dawah-com-source\` Vercel project has \`dawah-com-source.vercel.app\` attached, but as of 2026-12-03 it has no production deployment alias; its deployments are previews. The separate legacy Vercel project \`dawah-com\` owns the current production alias \`dawah-com.vercel.app\`. After PR merge, verify that \`dawah-com-source\` receives a production deployment and that its domain aliases to it before switching the public link. \`dawah.com\` is not attached to either project and currently leads to a domain-parking page. Do not direct users to \`dawah.com\` as the live website until ownership and DNS are verified.
