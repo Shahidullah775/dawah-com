@@ -80,7 +80,8 @@ The corresponding Supabase cron jobs are active. The comment dispatcher cron che
 1. Reconcile the failed Quran sequence 3 against the actual Facebook Page post before retrying or advancing.
 2. Finish human review of the Bengali translation, footnotes and references for the next Quran items. Staging is delivered in batches of 100; the admin API now selects only pending-review rows so the next batch appears after staging.
 3. Resolve Hadith dataset rights, translator attribution and exact numbering alignment; otherwise keep all Hadith slots blocked.
-4. Merge and deploy the current source-preserving admin, card-renderer, publisher-caption and public source-disclosure updates; verify the deployed function versions match GitHub.
+4. Set the same fresh, high-entropy `DAWAH_CARD_AUTO_SECRET` in GitHub Actions and Supabase Edge Function secrets; rerun the scheduled card workflow and verify the `pending` action succeeds.
+5. Merge and deploy the current source-preserving admin, card-renderer, publisher-caption and public source-disclosure updates; verify deployed Edge Function versions match GitHub.
 6. Run a no-publish end-to-end test of card generation, signed URL lookup, publisher claim/release, comment dispatch and retry recovery.
 7. Obtain explicit owner authorization for one controlled Facebook test post before enabling live automation.
 8. Only after the controlled test is reconciled, enable the global automation switch and monitor the six daily slots.
