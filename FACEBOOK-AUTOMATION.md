@@ -1,34 +1,34 @@
 # Dawah Facebook Automation — Current Implementation and Launch Gate
 
 Last verified: 2026-12-03  
-Target production project: \`dawah-com-source\` (Git-connected to this repository)  
+Target production project: `dawah-com-source` (Git-connected to this repository)  
 Current live legacy hostname: https://dawah-com.vercel.app  
 Target hostname after merge and production deployment: https://dawah-com-source.vercel.app  
 GitHub: https://github.com/Shahidullah775/dawah-com
 
 ## Live infrastructure
 
-- Supabase project: \`hcanzohgtnzhchjnwfdw\`.
-- Vercel audit: the Git-connected \`dawah-com-source\` project currently has preview deployments only; its project domain has no production alias yet. The separate legacy \`dawah-com\` project has the existing production alias \`dawah-com.vercel.app\` and is not the Git-connected target. Merge and verify the new project's production deployment before treating \`dawah-com-source.vercel.app\` as live.
-- Make Scheduled Publisher: scenario \`8765714\`, active. It claims an approved queue item, fetches the approved photocard URL, publishes through Facebook Pages \`CreatePostWithPhotos\`, records the real post ID, and confirms publication. The no-card branch releases the claim.
-- Make Comment Dispatcher: scenario \`8766765\`, active. It claims due comment jobs, creates Facebook Page comments, and records the actual comment IDs. The Make scenario now has error handlers: a Facebook comment-creation failure records a retry through the worker (10-minute backoff, max five attempts), while a failed confirmation replays the same returned Facebook comment ID through the idempotent finish operation. The retry path recognizes previously recorded comment IDs to avoid duplicate comments.
-- Facebook Page connection used by Make: connection \`13348261\`, status \`ok\`; Page ID \`1474802262379886\`.
+- Supabase project: `hcanzohgtnzhchjnwfdw`.
+- Vercel audit: the Git-connected `dawah-com-source` project currently has preview deployments only; its project domain has no production alias yet. The separate legacy `dawah-com` project has the existing production alias `dawah-com.vercel.app` and is not the Git-connected target. Merge and verify the new project's production deployment before treating `dawah-com-source.vercel.app` as live.
+- Make Scheduled Publisher: scenario `8765714`, active. It claims an approved queue item, fetches the approved photocard URL, publishes through Facebook Pages `CreatePostWithPhotos`, records the real post ID, and confirms publication. The no-card branch releases the claim.
+- Make Comment Dispatcher: scenario `8766765`, active. It claims due comment jobs, creates Facebook Page comments, and records the actual comment IDs. The Make scenario now has error handlers: a Facebook comment-creation failure records a retry through the worker (10-minute backoff, max five attempts), while a failed confirmation replays the same returned Facebook comment ID through the idempotent finish operation. The retry path recognizes previously recorded comment IDs to avoid duplicate comments.
+- Facebook Page connection used by Make: connection `13348261`, status `ok`; Page ID `1474802262379886`.
 - Supabase Edge Functions for the worker, admin API, card lookup and public cards are deployed. The source-preserving caption and Bismillah-aware changes are in the current GitHub implementation branch and must pass CI and be deployed before launch.
-- Supabase Storage bucket \`dawah-cards\` exists and is private; PNG/JPEG uploads are allowed. Cards are shared through short-lived signed URLs.
+- Supabase Storage bucket `dawah-cards` exists and is private; PNG/JPEG uploads are allowed. Cards are shared through short-lived signed URLs.
 - The Make Publisher scenario's Facebook module is configured and connected. No new Facebook connection is currently required.
 - Publisher error handlers pass `outcome=ambiguous` to the worker if Facebook post creation or post-ID recording fails after a card URL was issued. The database then quarantines the queue item as `needs_reconciliation` instead of automatically retrying and risking a duplicate post.
 
 ## Launch is intentionally paused
 
-Supabase \`private.dawah_settings.automation_enabled=false\`; publishing mode is \`approval\`; timezone is \`Asia/Dhaka\`. Do not turn this on automatically. It is the final live-publishing switch.
+Supabase `private.dawah_settings.automation_enabled=false`; publishing mode is `approval`; timezone is `Asia/Dhaka`. Do not turn this on automatically. It is the final live-publishing switch.
 
-The publisher worker returns \`paused\` while this setting is false. A Make execution marked “success” can therefore mean only that the authenticated worker call completed; it does not mean a Facebook post was published.
+The publisher worker returns `paused` while this setting is false. A Make execution marked “success” can therefore mean only that the authenticated worker call completed; it does not mean a Facebook post was published.
 
 ### Current queue and source state
 
 - Quran source staging: 6,236 verses.
 - Quran queue: 6,233 pending human approval, 2 previously published, 1 failed.
-- The next Quran slot sequence is 3. The failed sequence-3 record contains a Facebook post ID only in its error text, while \`external_post_id\` is null. Do not retry or skip it until the existing Facebook Page post is independently checked and the row is reconciled.
+- The next Quran slot sequence is 3. The failed sequence-3 record contains a Facebook post ID only in its error text, while `external_post_id` is null. Do not retry or skip it until the existing Facebook Page post is independently checked and the row is reconciled.
 - The full Tanzil Uthmani 1.1 source is pinned and SHA-verified. All 6,236 staging records have the Tanzil Arabic source and per-ayah evidence link; 6,233 pending Quran queue records have the same verified source metadata.
 - Bengali translation, footnotes and reference still require human editorial review. Automated Arabic source verification is not the same as editorial approval.
 - Hadith staging currently contains candidate Arabic/Bengali editions from the Fawaz Ahmed Hadith API. Dataset-level rights, translator attribution and exact numbering alignment are not independently verified. Zero Hadith records are approved. Hadith publishing must remain blocked.
@@ -49,9 +49,9 @@ The corresponding Supabase cron jobs are active. The comment dispatcher cron che
 ## Quran source and card rules
 
 - Arabic source: Tanzil Quran Text, Uthmani 1.1; CC BY 3.0; Copyright (C) 2007-2026 Tanzil Project.
-- Pinned SHA-256: \`ac0724796cbbda0f4801470fbbd11d0f3c5802067bae0493466d0128b0c667af\`.
+- Pinned SHA-256: `ac0724796cbbda0f4801470fbbd11d0f3c5802067bae0493466d0128b0c667af`.
 - The complete Tanzil source file and copyright block are stored privately in Supabase. Each verse has a per-ayah evidence URL.
-- The original Tanzil line is preserved in \`tanzil_arabic_text\`. The Bismillah is displayed as a separate line for surahs 2–8 and 10–114; the verse-only text is in \`arabic_text\`. The combined displayed text preserves the source words and order.
+- The original Tanzil line is preserved in `tanzil_arabic_text`. The Bismillah is displayed as a separate line for surahs 2–8 and 10–114; the verse-only text is in `arabic_text`. The combined displayed text preserves the source words and order.
 - Bengali translation: QuranEnc, Dr. Abu Bakr Muhammad Zakaria, version 1.1.1. Preserve every footnote marker and leading verse number. Never strip, paraphrase or truncate source text for a card or Facebook caption.
 - One selected ayah per card. White 1080×1080 card, DAWAH wordmark at top, Bismillah (when present), complete Arabic verse, complete Bengali translation, Tanzil copyright/version/license credit, reference, and the current production hostname.
 - The deterministic renderer uses Chromium/Playwright and no AI or paid generation API. It blocks export if Arabic/Bengali text does not fit or if footnote/source gates fail.
@@ -68,7 +68,7 @@ The corresponding Supabase cron jobs are active. The comment dispatcher cron che
 
 ## Important database safeguards
 
-- \`dawah_queue_mutate\` now loads the target row before approve/schedule checks. Rejection remains possible even when source verification is missing.
+- `dawah_queue_mutate` now loads the target row before approve/schedule checks. Rejection remains possible even when source verification is missing.
 - Quran approval/scheduling/publication requires the pinned Tanzil version and SHA-256, a per-ayah evidence URL and human review.
 - Hadith approval/scheduling/publication requires source-rights verification and a rights-evidence URL, as well as human review.
 - Editing the Arabic text invalidates its source-verification flag and evidence URL.
@@ -102,4 +102,4 @@ Then open GitHub → Actions → Auto photo cards → Run workflow. The workflow
 
 ## Domain note
 
-The Git-connected \`dawah-com-source\` Vercel project has \`dawah-com-source.vercel.app\` attached, but as of 2026-12-03 it has no production deployment alias; its deployments are previews. The separate legacy Vercel project \`dawah-com\` owns the current production alias \`dawah-com.vercel.app\`. After PR merge, verify that \`dawah-com-source\` receives a production deployment and that its domain aliases to it before switching the public link. \`dawah.com\` is not attached to either project and currently leads to a domain-parking page. Do not direct users to \`dawah.com\` as the live website until ownership and DNS are verified.
+The Git-connected `dawah-com-source` Vercel project has `dawah-com-source.vercel.app` attached, but as of 2026-12-03 it has no production deployment alias; its deployments are previews. The separate legacy Vercel project `dawah-com` owns the current production alias `dawah-com.vercel.app`. After PR merge, verify that `dawah-com-source` receives a production deployment and that its domain aliases to it before switching the public link. `dawah.com` is not attached to either project and currently leads to a domain-parking page. Do not direct users to `dawah.com` as the live website until ownership and DNS are verified.
