@@ -1,5 +1,5 @@
 // Read-only helper for the Facebook publisher (Make). It returns a signed URL for a source-verified approved card
-// and a caption that preserves the Bengali translation exactly apart from whitespace normalization.
+// and a caption that preserves the Bengali translation verbatim.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -44,7 +44,7 @@ Deno.serve(async (req: Request) => {
   const { data: signed, error: signError } = await admin.storage.from("dawah-cards").createSignedUrl(data.png_path, 3600);
   if (signError || !signed?.signedUrl) return out({ has_card: false, error: "sign_failed" }, 502);
 
-  const bengali = displayBengali(String(data.bengali ?? ""));
+  const bengali = String(data.bengali ?? "");
   const reference = String(data.reference ?? "").trim();
   const caption = bengali && reference
     ? bengali + "\n\n" + reference + "\n\nবাংলা অনুবাদ: QuranEnc — ড. আবূ বকর মুহাম্মদ যাকারিয়া (সংস্করণ ১.১.১)।\n\nTanzil Quran Text (Uthmani, Version 1.1). Copyright (C) 2007-2026 Tanzil Project. License: CC BY 3.0. Verbatim text only; no changes. Source: https://tanzil.net/ · Updates: https://tanzil.net/updates/"
