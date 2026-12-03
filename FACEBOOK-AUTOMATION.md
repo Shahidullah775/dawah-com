@@ -16,6 +16,7 @@ GitHub: https://github.com/Shahidullah775/dawah-com
 - Supabase Edge Functions for the worker, admin API, card lookup and public cards are deployed. The source-preserving caption and Bismillah-aware changes are in the current GitHub implementation branch and must pass CI and be deployed before launch.
 - Supabase Storage bucket \`dawah-cards\` exists and is private; PNG/JPEG uploads are allowed. Cards are shared through short-lived signed URLs.
 - The Make Publisher scenario's Facebook module is configured and connected. No new Facebook connection is currently required.
+- Publisher error handlers pass `outcome=ambiguous` to the worker if Facebook post creation or post-ID recording fails after a card URL was issued. The database then quarantines the queue item as `needs_reconciliation` instead of automatically retrying and risking a duplicate post.
 
 ## Launch is intentionally paused
 
@@ -55,7 +56,7 @@ The corresponding Supabase cron jobs are active. The comment dispatcher cron che
 - One selected ayah per card. White 1080×1080 card, DAWAH wordmark at top, Bismillah (when present), complete Arabic verse, complete Bengali translation, Tanzil copyright/version/license credit, reference, and the current production hostname.
 - The deterministic renderer uses Chromium/Playwright and no AI or paid generation API. It blocks export if Arabic/Bengali text does not fit or if footnote/source gates fail.
 - **Current blocker (2026-12-03):** the scheduled GitHub Actions workflow `Auto photo cards` fails at `pending` with HTTP 401 `unauthorized`. Its `DAWAH_CARD_AUTO_SECRET` GitHub Actions secret does not match the Supabase Edge Function secret (or one side is missing/shorter than 24 characters). The secret is never printed. Set the same fresh random value (at least 32 characters) in GitHub repository Actions secrets and Supabase Edge Function secrets, then run `workflow_dispatch` and verify it gets past `pending`. Do not reuse the Facebook/worker secret.
-- Card storage is private. The publisher receives a short-lived signed image URL only for an approved card whose content hash still matches the queue item.
+- Card storage is private. The publisher receives a short-lived signed image URL only for an approved card whose content hash still matches the queue item. The card helper also requires the active claim token and records `card_url_issued_at` before returning the URL.
 - Facebook caption preserves the Bengali text and footnote markers, includes the exact reference and source attribution. Separate comment jobs carry the Arabic source, footnotes/translation source, Tafhim-ul-Quran, Ibn Kathir, and the Tanzil copyright/license notice.
 
 ## Hadith publication rules
