@@ -23,6 +23,7 @@ Tanzil places the Bismillah with the first verse of each surah except Al-Fatihah
 
 Every Quran queue item must carry:
 - `arabic_source_verified = true`
+- a per-ayah Tanzil deep link in the form `https://tanzil.net/#<sura>:<ayah>` (official format documented at https://tanzil.net/docs/deep_links)
 - a per-ayah Tanzil evidence URL
 - `arabic_source_version = Uthmani 1.1`
 - the pinned SHA-256 above
