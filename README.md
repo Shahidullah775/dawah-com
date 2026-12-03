@@ -72,7 +72,7 @@ The process requires `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` as environme
 
 ## Database migration ledger note
 
-The connected production database changes were applied directly through SQL and then captured as migration files in this branch. The Supabase remote migration ledger has not yet been reconciled with the new 20261203... files. Before running `supabase db push` from a local checkout, reconcile the migration history with the actual production schema; do not reset or blindly repair the production database. The new indexes, grants and function definitions are idempotent, and the legacy-content reconciliation migration becomes a no-op once its rows are verified.
+The production database has nine audit migrations recorded remotely under 20261203... versions. The repository's migration filenames/history do not yet map one-to-one to the remote ledger, and some historical applied migrations are absent from the repository. Before running `supabase db push` from a local checkout, reconcile the complete migration history with the actual production schema; do not reset or blindly repair the production database. Continue with individually reviewed migrations until that reconciliation is complete.
 
 ## Security
 
