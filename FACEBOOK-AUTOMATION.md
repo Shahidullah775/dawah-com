@@ -29,6 +29,7 @@ The publisher worker returns `paused` while this setting is false. A Make execut
 - Quran source staging: 6,236 verses.
 - Quran queue: 6,233 pending human approval, 2 previously published, 1 failed.
 - The next Quran slot sequence is 3. The failed sequence-3 record contains a Facebook post ID only in its error text, while `external_post_id` is null. Do not retry or skip it until the existing Facebook Page post is independently checked and the row is reconciled.
+- Quran sequences 1 and 2 are already marked published and have recorded Facebook post IDs. Their public website rows were corrected to the pinned Tanzil Arabic text and per-ayah evidence links without changing the Bengali translation or footnotes. The already-published Facebook posts were not edited; verify them separately before making any Page edits, and never repost these sequences.
 - The full Tanzil Uthmani 1.1 source is pinned and SHA-verified. All 6,236 staging records have the Tanzil Arabic source and per-ayah evidence link; 6,233 pending Quran queue records have the same verified source metadata.
 - Bengali translation, footnotes and reference still require human editorial review. Automated Arabic source verification is not the same as editorial approval.
 - Hadith staging currently contains candidate Arabic/Bengali editions from the Fawaz Ahmed Hadith API. Dataset-level rights, translator attribution and exact numbering alignment are not independently verified. Zero Hadith records are approved. Hadith publishing must remain blocked.
