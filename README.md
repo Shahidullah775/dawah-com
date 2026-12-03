@@ -71,6 +71,10 @@ node scripts/import-tanzil.mjs
 
 The process requires `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` as environment variables. The script downloads the pinned source, verifies its SHA-256 and calls the service-role-only `dawah_tanzil_import` RPC. Do not create a `.env` file, paste credentials into chat, or commit secrets.
 
+## Database migration ledger note
+
+The connected production database changes were applied directly through SQL and then captured as migration files in this branch. The Supabase remote migration ledger has not yet been reconciled with the new 20261203... files. Before running `supabase db push` from a local checkout, reconcile the migration history with the actual production schema; do not reset or blindly repair the production database. The new indexes, grants and function definitions are idempotent, and the legacy-content reconciliation migration becomes a no-op once its rows are verified.
+
 ## Security
 
 See [SECURITY.md](SECURITY.md). Report exposed secrets immediately and rotate them; do not place secrets in issues or commits.
