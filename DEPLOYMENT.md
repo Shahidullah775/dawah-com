@@ -26,7 +26,8 @@
 
 ### Migration ledger warning
 - The remote database currently reports 55 applied migrations. Several historical migration files in this repository do not have filenames matching the remote migration versions, and some applied historical migrations are absent from the repository.
-- The eight migrations applied during the 2026-12-03 audit were recorded remotely as versions `20261203165135` through `20261203165147` and `20261203170412`; repository filenames currently use different timestamps.
+- The nine migrations applied during the 2026-12-03 audit were recorded remotely as versions `20261203165135`, `20261203165137`, `20261203165139`, `20261203165141`, `20261203165142`, `20261203165145`, `20261203165147`, `20261203170412`, and `20261203171746`; repository filenames currently use different timestamps.
+- Both Quran and hadith import finish functions now align `next_run_at` to the next quarter-hour boundary. Existing hadith cursors were aligned to `17:30:00 UTC` after detecting that `now() + 15 minutes` drifted a few seconds past the exact `*/15` cron tick.
 - **Do not run `supabase db push` or bulk-apply the repository migration directory** until the migration ledger and archived source files are reconciled. Continue using reviewed, individually applied migrations and record their returned remote versions.
 
 
