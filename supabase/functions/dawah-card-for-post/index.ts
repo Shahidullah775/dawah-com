@@ -15,11 +15,6 @@ function safeEqual(a: string, b: string) {
   return d === 0;
 }
 
-// Preserve footnote markers ([১], [2]) and leading verse numbers; normalize whitespace only.
-function displayBengali(s: string) {
-  return s.replace(/\s+/g, " ").trim();
-}
-
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return out({ error: "method_not_allowed" }, 405);
   const expected = Deno.env.get("DAWAH_WORKER_SECRET") ?? "";
