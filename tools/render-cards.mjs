@@ -117,8 +117,9 @@ async function render(page, bismillah, arabic, bengali, ref, footerUrl = FOOTER_
     const bY = bBlock.top + (850 - bBlock.top - bHeight) / 2 + bBlock.px;
     bBlock.lines.forEach((line, i) => x.fillText(line, SIZE / 2, bY + i * bBlock.lineHeight));
 
+    const tanzilCredit = "© 2007–2026 Tanzil Project · Uthmani 1.1 · CC BY 3.0 · tanzil.net";
     x.fillStyle = "#64766d"; x.font = FB(400, 18);
-    x.fillText("© 2007–2026 Tanzil Project · Uthmani 1.1 · CC BY 3.0 · tanzil.net", SIZE / 2, SIZE - 185);
+    x.fillText(tanzilCredit, SIZE / 2, SIZE - 185);
     x.fillStyle = "#1f5c46"; x.font = FB(600, 32); x.fillText(ref, SIZE / 2, SIZE - 150);
     x.fillStyle = "#64766d"; x.font = FB(400, 24); x.fillText(footerUrl, SIZE / 2, SIZE - 95);
 
@@ -128,8 +129,8 @@ async function render(page, bismillah, arabic, bengali, ref, footerUrl = FOOTER_
       arabicPx: aBlock.px, arabicLines: aBlock.lines.length,
       bengaliPx: bBlock.px, bengaliLines: bBlock.lines.length,
       noTruncation: true,
-      tanzilAttributionIncluded: true,
-      sourceLinkIncluded: true,
+      tanzilAttributionIncluded: tanzilCredit.includes("Tanzil Project") && tanzilCredit.includes("CC BY 3.0") && tanzilCredit.includes("tanzil.net"),
+      sourceLinkIncluded: typeof footerUrl === "string" && footerUrl.includes("dawah-com-source.vercel.app"),
     };
   }, { bismillah, arabic, bengali, ref, SIZE, footerUrl });
 }
