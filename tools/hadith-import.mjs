@@ -4,7 +4,7 @@ export function validateHadithFile(payload, fileNumber) {
   const prefix = String(fileNumber);
   for (const record of records) {
     const value = String(record?.hadithnumber ?? "");
-    if (!(value === prefix || (value.startsWith(prefix + ".") && /^\\d+$/.test(value.slice(prefix.length + 1))))) {
+    if (!(value === prefix || (value.startsWith(prefix + ".") && /^\d+$/.test(value.slice(prefix.length + 1))))) {
       throw new Error("hadith_number_mismatch");
     }
   }
