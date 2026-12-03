@@ -65,9 +65,9 @@ Deno.serve(async (req: Request) => {
     if (stagedError) return json({ error: "Unable to load source staging", detail: stagedError.message }, 500, origin);
     const { data: hadithStagedRows, error: hadithStagedError } = await admin
       .from("dawah_hadith_source_staging")
-      .select("id,collection,source_number,source_edition_number,reference_text,arabic_text,canonical_url,source_url,source_name,api_version,data_version,arabic_license,source_status,bengali_translation,translation_source,review_status,fetched_at")
+      .select("id,collection,source_number,sequence_no,source_edition_number,reference_text,arabic_text,canonical_url,source_url,source_name,api_version,data_version,arabic_license,source_status,bengali_translation,translation_source,review_status,fetched_at")
       .order("collection", { ascending: true })
-      .order("source_number", { ascending: true })
+      .order("sequence_no", { ascending: true })
       .limit(100);
     // Hadith staging is optional for dashboard login. A staging read failure
     // must not block the main admin dashboard or password recovery workflow.
