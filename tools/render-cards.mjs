@@ -9,6 +9,10 @@ const API = URL_BASE ? URL_BASE.replace(/\/$/, "") + "/functions/v1/dawah-card-a
 const SIZE = 1080;
 const FOOTER_URL = process.env.DAWAH_PUBLIC_URL || "dawah-com-source.vercel.app";
 
+if (!SECRET || SECRET.length < 24) {
+  throw new Error("DAWAH_CARD_AUTO_SECRET is missing or too short in GitHub Actions secrets; configure a 32+ character value in both GitHub and Supabase.");
+}
+
 async function call(body) {
   const r = await fetch(API, {
     method: "POST",
@@ -17,7 +21,10 @@ async function call(body) {
   });
   const t = await r.text();
   let j; try { j = JSON.parse(t); } catch { j = { raw: t }; }
-  if (!r.ok) throw new Error(body.action + " " + r.status + ": " + JSON.stringify(j).slice(0, 240));
+  if (!r.ok) {
+    if (r.status === 401) throw new Error("Card automation authentication failed. DAWAH_CARD_AUTO_SECRET in GitHub Actions must exactly match the Supabase Edge Function secret; values are never logged.");
+    throw new Error(body.action + " " + r.status + ": " + JSON.stringify(j).slice(0, 240));
+  }
   return j;
 }
 
