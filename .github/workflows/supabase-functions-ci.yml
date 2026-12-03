@@ -21,6 +21,7 @@ jobs:
           deno check \
             supabase/functions/dawah-admin-api/index.ts \
             supabase/functions/dawah-card-for-post/index.ts \
+            supabase/functions/dawah-autopost-worker/index.ts \
             supabase/functions/dawah-public-cards/index.ts \
             supabase/functions/dawah-quran-auto-collector/index.ts
       - name: Verify publisher and comment recovery operations remain wired
