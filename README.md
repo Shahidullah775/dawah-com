@@ -4,15 +4,17 @@
 
 ## Live site
 
-- Public website: https://dawah-com-source.vercel.app/
-- Admin panel: https://dawah-com-source.vercel.app/admin.html
-- Quran: https://dawah-com-source.vercel.app/quran.html
-- Hadith: https://dawah-com-source.vercel.app/hadith.html
-- Photo cards: https://dawah-com-source.vercel.app/cards.html
-- Sources and licenses: https://dawah-com-source.vercel.app/sources.html
-- Archive: https://dawah-com-source.vercel.app/archive.html
+- Current live legacy website: https://dawah-com.vercel.app/
+- Current legacy admin: https://dawah-com.vercel.app/admin.html
+- New Git-connected project target: https://dawah-com-source.vercel.app/ (preview deployments only until PR #8 is merged and a production deployment is verified)
+- New admin after deployment: https://dawah-com-source.vercel.app/admin.html
+- New Quran page: https://dawah-com-source.vercel.app/quran.html
+- New Hadith page: https://dawah-com-source.vercel.app/hadith.html
+- New photo cards: https://dawah-com-source.vercel.app/cards.html
+- New sources and licenses: https://dawah-com-source.vercel.app/sources.html
+- New archive: https://dawah-com-source.vercel.app/archive.html
 
-The \`dawah.com\` domain is not currently attached to this Vercel project. Use the verified Vercel hostname until a domain controlled by the owner is connected and DNS is confirmed.
+The Git-connected `dawah-com-source` project currently has preview deployments only and no production alias. The separate legacy `dawah-com` project currently owns `dawah-com.vercel.app`. `dawah.com` is not attached to either project and currently leads to a domain-parking page.
 
 ## Stack
 
