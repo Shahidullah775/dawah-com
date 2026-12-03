@@ -52,6 +52,7 @@ The corresponding Supabase cron jobs are active. The comment dispatcher cron che
 - Bengali translation: QuranEnc, Dr. Abu Bakr Muhammad Zakaria, version 1.1.1. Preserve every footnote marker and leading verse number. Never strip, paraphrase or truncate source text for a card or Facebook caption.
 - One selected ayah per card. White 1080×1080 card, DAWAH wordmark at top, Bismillah (when present), complete Arabic verse, complete Bengali translation, Tanzil copyright/version/license credit, reference, and the current production hostname.
 - The deterministic renderer uses Chromium/Playwright and no AI or paid generation API. It blocks export if Arabic/Bengali text does not fit or if footnote/source gates fail.
+- **Current blocker (2026-12-03):** the scheduled GitHub Actions workflow `Auto photo cards` fails at `pending` with HTTP 401 `unauthorized`. Its `DAWAH_CARD_AUTO_SECRET` GitHub Actions secret does not match the Supabase Edge Function secret (or one side is missing/shorter than 24 characters). The secret is never printed. Set the same fresh random value (at least 32 characters) in GitHub repository Actions secrets and Supabase Edge Function secrets, then run `workflow_dispatch` and verify it gets past `pending`. Do not reuse the Facebook/worker secret.
 - Card storage is private. The publisher receives a short-lived signed image URL only for an approved card whose content hash still matches the queue item.
 - Facebook caption preserves the Bengali text and footnote markers, includes the exact reference and source attribution. Separate comment jobs carry the Arabic source, footnotes/translation source, Tafhim-ul-Quran, Ibn Kathir, and the Tanzil copyright/license notice.
 
@@ -80,9 +81,9 @@ The corresponding Supabase cron jobs are active. The comment dispatcher cron che
 2. Finish human review of the Bengali translation, footnotes and references for the next Quran items. Staging is delivered in batches of 100; the admin API now selects only pending-review rows so the next batch appears after staging.
 3. Resolve Hadith dataset rights, translator attribution and exact numbering alignment; otherwise keep all Hadith slots blocked.
 4. Merge and deploy the current source-preserving admin, card-renderer, publisher-caption and public source-disclosure updates; verify the deployed function versions match GitHub.
-5. Run a no-publish end-to-end test of card generation, signed URL lookup, publisher claim/release, comment dispatch and retry recovery.
-6. Obtain explicit owner authorization for one controlled Facebook test post before enabling live automation.
-7. Only after the controlled test is reconciled, enable the global automation switch and monitor the six daily slots.
+6. Run a no-publish end-to-end test of card generation, signed URL lookup, publisher claim/release, comment dispatch and retry recovery.
+7. Obtain explicit owner authorization for one controlled Facebook test post before enabling live automation.
+8. Only after the controlled test is reconciled, enable the global automation switch and monitor the six daily slots.
 
 ## Domain note
 
