@@ -8,8 +8,9 @@ const SECRET = process.env.DAWAH_CARD_AUTO_SECRET;
 const API = URL_BASE ? URL_BASE.replace(/\/$/, "") + "/functions/v1/dawah-card-auto" : "";
 const SIZE = 1080;
 const FOOTER_URL = process.env.DAWAH_PUBLIC_URL || "dawah-com-source.vercel.app";
+const SMOKE = process.argv.includes("--smoke");
 
-if (!SECRET || SECRET.length < 24) {
+if (!SMOKE && (!SECRET || SECRET.length < 24)) {
   throw new Error("DAWAH_CARD_AUTO_SECRET is missing or too short in GitHub Actions secrets; configure a 32+ character value in both GitHub and Supabase.");
 }
 
@@ -133,7 +134,7 @@ async function render(page, bismillah, arabic, bengali, ref, footerUrl = FOOTER_
   }, { bismillah, arabic, bengali, ref, SIZE, footerUrl });
 }
 
-if (process.argv.includes("--smoke")) {
+if (SMOKE) {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: SIZE, height: SIZE } });
   await page.setContent(PAGE, { waitUntil: "networkidle" });
