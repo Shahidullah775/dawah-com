@@ -21,6 +21,7 @@
 - Public roles have SELECT-only access to `dawah_public_content`, restricted by RLS to published rows. Public roles have no table grants on staging, queue, slot, or log tables.
 - Supabase Auth leaked-password protection is currently disabled; enable it in the Auth security settings before inviting more users.
 - The deterministic Auto Cards workflow writes generated card files to the private Supabase Storage bucket. No card was generated in this audit because there are no eligible human-approved queue items. The separate AI Photo Card Studio uses AI Gateway and must not be used without an explicit spend budget.
+- The latest scheduled Auto Cards workflow failed at its read-only `pending` request with HTTP 401 `unauthorized`. GitHub's secret-presence preflight passed, so the dedicated `DAWAH_CARD_AUTO_SECRET` is either missing on the Supabase Edge Function or does not match the GitHub Actions secret. The owner must set the same fresh 32+ character value in both secret stores before card automation can work. Never reuse `DAWAH_WORKER_SECRET` or a Facebook token, and never paste the value into chat.
 - The `pg_net` extension remains in the public schema; do not move it casually because scheduled HTTP jobs depend on it.
 
 ### Migration ledger warning
