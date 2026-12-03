@@ -4,6 +4,7 @@ on:
     paths:
       - "supabase/functions/dawah-admin-api/**"
       - "supabase/functions/dawah-card-for-post/**"
+      - "supabase/functions/dawah-autopost-worker/**"
       - "supabase/functions/dawah-public-cards/**"
       - "supabase/functions/dawah-quran-auto-collector/**"
       - "supabase/migrations/**"
