@@ -96,7 +96,7 @@ Deno.serve(async (req: Request) => {
         .limit(1);
       if (maxError) throw maxError;
       const currentMax = Number(maxRows?.[0]?.sequence_no ?? 0);
-      const assigned = assignSequenceNumbers(nonEmptyArabic, existingRows ?? [], currentMax);
+      const assigned: Array<{ record: Record<string, unknown>; edition_number: string; sequence_no: number }> = assignSequenceNumbers(nonEmptyArabic, existingRows ?? [], currentMax);
 
       const rows = assigned.map(({ record, edition_number, sequence_no }) => {
         const hadithNumber = String(record.hadithnumber);
