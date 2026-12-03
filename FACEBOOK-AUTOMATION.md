@@ -104,6 +104,10 @@ Then open GitHub → Actions → Auto photo cards → Run workflow. The workflow
 7. Obtain explicit owner authorization for one controlled Facebook test post before enabling live automation.
 8. Only after the controlled test is reconciled, enable the global automation switch and monitor the six daily slots.
 
+## Database migration ledger note
+
+The connected production database changes were applied directly through SQL and then captured as migration files in this branch. The Supabase remote migration ledger has not yet been reconciled with the new 20261203... files. Before running `supabase db push` from a local checkout, reconcile the migration history with the actual production schema; do not reset or blindly repair the production database. The new indexes, grants and function definitions are idempotent, and the legacy-content reconciliation migration becomes a no-op once its rows are verified.
+
 ## Domain note
 
 The Git-connected `dawah-com-source` Vercel project has `dawah-com-source.vercel.app` attached, but as of 2026-12-03 it has no production deployment alias; its deployments are previews. The separate legacy Vercel project `dawah-com` owns the current production alias `dawah-com.vercel.app`. After PR merge, verify that `dawah-com-source` receives a production deployment and that its domain aliases to it before switching the public link. `dawah.com` is not attached to either project and currently leads to a domain-parking page. Do not direct users to `dawah.com` as the live website until ownership and DNS are verified.
