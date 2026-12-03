@@ -14,3 +14,5 @@ jobs:
           node-version: 22
       - name: Check public JavaScript syntax
         run: node --check assets/site.js
+      - name: Check admin inline JavaScript syntax
+        run: node tools/check-inline-scripts.mjs
