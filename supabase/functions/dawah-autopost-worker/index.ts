@@ -85,8 +85,12 @@ Deno.serve(async (req: Request) => {
     }
     if (op === "release") {
       const message = String(body.error_message ?? "Publishing attempt failed").slice(0, 1000);
+      const outcome = body.outcome == null ? null : String(body.outcome);
+      if (outcome !== null && !["not_attempted", "failed_definitive", "ambiguous"].includes(outcome)) {
+        return json({ error: "invalid_release_outcome" }, 400);
+      }
       const { data, error } = await supabase.rpc("dawah_worker_release", {
-        p_queue_id: queueId, p_claim_token: claimToken, p_error: message,
+        p_queue_id: queueId, p_claim_token: claimToken, p_error: message, p_outcome: outcome,
       });
       if (error) throw error;
       return json({ success: data === true });
