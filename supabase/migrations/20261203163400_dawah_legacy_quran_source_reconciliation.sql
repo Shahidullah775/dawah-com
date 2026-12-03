@@ -13,11 +13,9 @@ SET arabic_text = t.verse_text,
     arabic_source_evidence_url = 'https://tanzil.net/#' || t.sura_number::text || ':' || t.aya_number::text,
     updated_at = pg_catalog.now()
 FROM private.dawah_tanzil_reference t
-WHERE q.id IN (
-    '7c416d16-e1f4-4f98-a80e-655376ee6933'::uuid,
-    'bc3314f2-c925-4d47-b771-600fc0aef77b'::uuid,
-    '8d6cc66e-f1ec-487f-972a-6e6160fa5716'::uuid
-  )
+WHERE q.content_type = 'quran'
+  AND q.sequence_no BETWEEN 1 AND 3
+  AND q.arabic_source_evidence_url IS NULL
   AND t.sura_number = 1
   AND t.aya_number = q.sequence_no
   AND t.source_version = 'Uthmani 1.1'
@@ -37,10 +35,10 @@ SET arabic_text = t.verse_text,
       'https://tanzil.net/#' || t.sura_number::text || ':' || t.aya_number::text
     )
 FROM private.dawah_tanzil_reference t
-WHERE p.id IN (
-    '493e974d-1106-46d6-b586-11d90c6b6690'::uuid,
-    'c81ab25d-73bd-43d7-a2e3-1549030f941f'::uuid
-  )
+WHERE p.content_type = 'quran'
+  AND p.is_published = TRUE
+  AND p.sequence_no IN (1, 2)
+  AND p.arabic_source_verified IS NOT TRUE
   AND t.sura_number = 1
   AND t.aya_number = p.sequence_no
   AND t.source_version = 'Uthmani 1.1'
