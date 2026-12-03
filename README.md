@@ -27,9 +27,9 @@ The Git-connected `dawah-com-source` project currently has preview deployments o
 ## Content integrity
 
 - Quran Arabic: pinned Tanzil Quran Text, Uthmani 1.1, CC BY 3.0. The exact source file is SHA-256 verified and stored privately. Bismillah is displayed as a separate line where the Tanzil source includes it with the first ayah; the complete original source line is retained.
-- Quran Bengali: QuranEnc, Dr. Abu Bakr Muhammad Zakaria, \`bengali_zakaria\`, version \`1.1.1\`. Preserve wording, footnote markers and leading verse numbers; do not strip, paraphrase or truncate.
+- Quran Bengali: QuranEnc, Dr. Abu Bakr Muhammad Zakaria, `bengali_zakaria`, version `1.1.1`. Preserve wording, footnote markers and leading verse numbers; do not strip, paraphrase or truncate.
 - Hadith: imported Arabic/Bengali editions remain candidates until dataset-level rights, translator attribution, numbering alignment and scholar/editorial review are documented. No Hadith record is approved for publication.
-- Public pages show only records with \`is_published = true\`.
+- Public pages show only records with `is_published = true`.
 - Quran stream slots share a single sequence counter; Hadith collections have independent counters.
 - Sequence counters advance only after a confirmed post and required comment IDs are recorded.
 
@@ -37,11 +37,11 @@ See [CONTENT-SOURCES.md](CONTENT-SOURCES.md) and the public [sources page](https
 
 ## Automation status
 
-The Make Scheduled Publisher scenario (\`8765714\`) and Comment Dispatcher scenario (\`8766765\`) are active and have a healthy Facebook Pages connection. The Publisher has a guarded photocard route: it publishes only when an approved, source-current card has a signed image URL; if the card is unavailable, it releases the queue claim instead of publishing text-only content.
+The Make Scheduled Publisher scenario (`8765714`) and Comment Dispatcher scenario (`8766765`) are active and have a healthy Facebook Pages connection. The Publisher has a guarded photocard route: it publishes only when an approved, source-current card has a signed image URL; if the card is unavailable, it releases the queue claim instead of publishing text-only content.
 
-Supabase \`private.dawah_settings.automation_enabled\` is intentionally **false**. Therefore scheduled worker calls return \`paused\`; a successful Make run is not proof of a Facebook post. The system is not authorized for new live publishing yet.
+Supabase `private.dawah_settings.automation_enabled` is intentionally **false**. Therefore scheduled worker calls return `paused`; a successful Make run is not proof of a Facebook post. The system is not authorized for new live publishing yet.
 
-One legacy text-only post for Quran sequence 3 was created on 2026-11-24 after the old card lookup returned \`has_card=false\`. Its post ID and Make execution evidence are recorded in a \`needs_reconciliation\` slot run. The sequence is blocked from retry until an owner reviews that existing post. Do not replay it.
+One legacy text-only post for Quran sequence 3 was created on 2026-11-24 after the old card lookup returned `has_card=false`. Its post ID and Make execution evidence are recorded in a `needs_reconciliation` slot run. The sequence is blocked from retry until an owner reviews that existing post. Do not replay it.
 
 Daily target schedule (Asia/Dhaka): Quran 05:45, 16:45 and 20:45; Bukhari 09:00; Muslim 13:45; Tirmidhi 18:15. Hadith slots remain blocked by source-rights and editorial gates.
 
@@ -65,11 +65,11 @@ The public browser client uses the Supabase publishable/anon key. This key is de
 
 The production database already contains the verified Uthmani 1.1 source archive and 6,236 verse references. To import it into a fresh/rebuilt project, apply the Supabase migrations, then run:
 
-\`\`\`sh
+```sh
 node scripts/import-tanzil.mjs
-\`\`\`
+```
 
-The process requires \`SUPABASE_URL\` and \`SUPABASE_SERVICE_ROLE_KEY\` as environment variables. The script downloads the pinned source, verifies its SHA-256 and calls the service-role-only \`dawah_tanzil_import\` RPC. Do not create a \`.env\` file, paste credentials into chat, or commit secrets.
+The process requires `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` as environment variables. The script downloads the pinned source, verifies its SHA-256 and calls the service-role-only `dawah_tanzil_import` RPC. Do not create a `.env` file, paste credentials into chat, or commit secrets.
 
 ## Security
 
