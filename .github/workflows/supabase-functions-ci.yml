@@ -4,6 +4,10 @@ on:
     paths:
       - "supabase/functions/dawah-admin-api/**"
       - "supabase/functions/dawah-card-for-post/**"
+      - "supabase/functions/dawah-hadith-arabic-collector/**"
+      - "supabase/functions/dawah-quran-source-importer/**"
+      - "supabase/functions/dawah-one-shot-card-upload/**"
+      - "tools/hadith-import.*"
       - "supabase/functions/dawah-autopost-worker/**"
       - "supabase/functions/dawah-public-cards/**"
       - "supabase/functions/dawah-quran-auto-collector/**"
@@ -21,9 +25,14 @@ jobs:
           deno check \
             supabase/functions/dawah-admin-api/index.ts \
             supabase/functions/dawah-card-for-post/index.ts \
+            supabase/functions/dawah-hadith-arabic-collector/index.ts \
+            supabase/functions/dawah-quran-source-importer/index.ts \
+            supabase/functions/dawah-one-shot-card-upload/index.ts \
             supabase/functions/dawah-autopost-worker/index.ts \
             supabase/functions/dawah-public-cards/index.ts \
             supabase/functions/dawah-quran-auto-collector/index.ts
+      - name: Test multi-record hadith import and sequence handling
+        run: node --test tools/hadith-import.test.mjs
       - name: Verify publisher and comment recovery operations remain wired
         run: |
           grep -q 'op === "claim_comment"' supabase/functions/dawah-autopost-worker/index.ts
