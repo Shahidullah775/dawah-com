@@ -8,6 +8,9 @@ on:
       - "index.html"
       - "cards.html"
       - "sources.html"
+      - "quran.html"
+      - "hadith.html"
+      - "archive.html"
       - ".github/workflows/auto-cards*.yml"
 jobs:
   test:
