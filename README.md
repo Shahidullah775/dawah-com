@@ -4,17 +4,16 @@
 
 ## Live site
 
-- Current live legacy website: https://dawah-com.vercel.app/
-- Current legacy admin: https://dawah-com.vercel.app/admin.html
-- New Git-connected project target: https://dawah-com-source.vercel.app/ (preview deployments only until PR #8 is merged and a production deployment is verified)
-- New admin after deployment: https://dawah-com-source.vercel.app/admin.html
+- Current Git-connected production website: https://dawah-com-source.vercel.app/ (Vercel deployment READY on `main`, commit `968777c993b73283fa897e5d98228ad6fadffce4`; production alias verified 2026-12-03)
+- Current admin: https://dawah-com-source.vercel.app/admin.html (real authenticated login still requires owner verification)
+- Separate legacy website: https://dawah-com.vercel.app/ (older Vercel project; not updated by this repository's Git deployment)
 - New Quran page: https://dawah-com-source.vercel.app/quran.html
 - New Hadith page: https://dawah-com-source.vercel.app/hadith.html
 - New photo cards: https://dawah-com-source.vercel.app/cards.html
 - New sources and licenses: https://dawah-com-source.vercel.app/sources.html
 - New archive: https://dawah-com-source.vercel.app/archive.html
 
-The Git-connected `dawah-com-source` project currently has preview deployments only and no production alias. The separate legacy `dawah-com` project currently owns `dawah-com.vercel.app`. `dawah.com` is not attached to either project and currently leads to a domain-parking page.
+The Git-connected `dawah-com-source` project now has a READY production deployment on `main`, and `dawah-com-source.vercel.app` is attached as its verified production alias. The separate legacy `dawah-com` project still owns `dawah-com.vercel.app`. The custom `dawah.com` domain is not attached to either project and must not be treated as the production hostname until ownership and DNS are deliberately configured.
 
 ## Stack
 
