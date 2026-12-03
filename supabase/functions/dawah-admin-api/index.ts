@@ -67,6 +67,7 @@ Deno.serve(async (req: Request) => {
     const { data: hadithStagedRows, error: hadithStagedError, count: hadithStagedCount } = await admin
       .from("dawah_hadith_source_staging")
       .select("id,collection,source_number,sequence_no,source_edition_number,reference_text,arabic_text,canonical_url,source_url,source_name,api_version,data_version,arabic_license,source_status,bengali_translation,translation_source,review_status,fetched_at", { count: "exact" })
+      .eq("review_status", "pending_review")
       .order("collection", { ascending: true })
       .order("sequence_no", { ascending: true })
       .range(hadithOffset, hadithOffset + 99);
