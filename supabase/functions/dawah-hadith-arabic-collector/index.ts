@@ -12,7 +12,7 @@ const LICENSE_NOTE = "Unlicense (repository LICENSE); dataset-level provenance/r
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json; charset=utf-8" } });
 
-import { validateHadithFile, nonEmptyArabicRecords, mapTranslationRecords, assignSequenceNumbers } from "../../../tools/hadith-import.mjs";
+import { validateHadithFile, nonEmptyArabicRecords, mapTranslationRecords, assignSequenceNumbers } from "./hadith-import.mjs";
 
 async function fetchHadithFile(edition: string, number: number) {
   const path = `editions/${edition}/${number}.json`;
