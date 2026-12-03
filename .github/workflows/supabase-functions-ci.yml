@@ -4,6 +4,10 @@ on:
     paths:
       - "supabase/functions/dawah-admin-api/**"
       - "supabase/functions/dawah-card-for-post/**"
+      - "supabase/functions/dawah-hadith-arabic-collector/**"
+      - "supabase/functions/dawah-quran-source-importer/**"
+      - "supabase/functions/dawah-one-shot-card-upload/**"
+      - "tools/hadith-import.*"
       - "supabase/functions/dawah-autopost-worker/**"
       - "supabase/functions/dawah-public-cards/**"
       - "supabase/functions/dawah-quran-auto-collector/**"
