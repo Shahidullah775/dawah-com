@@ -50,7 +50,7 @@ The corresponding Supabase cron jobs are active. The comment dispatcher cron che
 
 - Arabic source: Tanzil Quran Text, Uthmani 1.1; CC BY 3.0; Copyright (C) 2007-2026 Tanzil Project.
 - Pinned SHA-256: `ac0724796cbbda0f4801470fbbd11d0f3c5802067bae0493466d0128b0c667af`.
-- The complete Tanzil source file and copyright block are stored privately in Supabase. Each verse has a per-ayah evidence URL.
+- The complete Tanzil source file and copyright block are stored privately in Supabase. Each verse has an official per-ayah Tanzil deep link (`https://tanzil.net/#<sura>:<ayah>`).
 - The original Tanzil line is preserved in `tanzil_arabic_text`. The Bismillah is displayed as a separate line for surahs 2–8 and 10–114; the verse-only text is in `arabic_text`. The combined displayed text preserves the source words and order.
 - Bengali translation: QuranEnc, Dr. Abu Bakr Muhammad Zakaria, version 1.1.1. Preserve every footnote marker and leading verse number. Never strip, paraphrase or truncate source text for a card or Facebook caption.
 - One selected ayah per card. White 1080×1080 card, DAWAH wordmark at top, Bismillah (when present), complete Arabic verse, complete Bengali translation, Tanzil copyright/version/license credit, reference, and the current production hostname.
