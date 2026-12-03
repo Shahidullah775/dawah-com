@@ -28,7 +28,10 @@ Deno.serve(async (req: Request) => {
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return out({ error: "invalid_json" }, 400); }
   const queueId = String(body.queue_id ?? "");
-  if (!ID_RE.test(queueId)) return out({ error: "valid_queue_id_required" }, 400);
+  const claimToken = String(body.claim_token ?? "");
+  if (!ID_RE.test(queueId) || !ID_RE.test(claimToken)) {
+    return out({ error: "valid_queue_id_and_claim_token_required" }, 400);
+  }
 
   const url = Deno.env.get("SUPABASE_URL"), key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !key) return out({ error: "server_configuration_incomplete" }, 500);
@@ -43,6 +46,11 @@ Deno.serve(async (req: Request) => {
 
   const { data: signed, error: signError } = await admin.storage.from("dawah-cards").createSignedUrl(data.png_path, 3600);
   if (signError || !signed?.signedUrl) return out({ has_card: false, error: "sign_failed" }, 502);
+
+  const { data: marked, error: markError } = await admin.rpc("dawah_worker_mark_card_url_issued", {
+    p_queue_id: queueId, p_claim_token: claimToken, p_card_id: data.card_id,
+  });
+  if (markError || marked !== true) return out({ has_card: false, error: "card_claim_not_current" }, 409);
 
   const bengali = String(data.bengali ?? "");
   const reference = String(data.reference ?? "").trim();
