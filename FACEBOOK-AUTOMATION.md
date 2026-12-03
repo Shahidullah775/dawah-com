@@ -78,6 +78,17 @@ The corresponding Supabase cron jobs are active. The comment dispatcher cron che
 - Private queue, import-control and staff tables remain inaccessible to anon/authenticated users. Do not loosen RLS to make the browser work.
 - Never expose or commit the Supabase service-role key, worker secret, Facebook access token or webhook secret.
 
+## Card automation secret — owner setup
+
+The card generator uses a dedicated secret named `DAWAH_CARD_AUTO_SECRET`. It must be the exact same high-entropy value in both places:
+
+1. GitHub repository `Shahidullah775/dawah-com` → Settings → Secrets and variables → Actions → New repository secret → name `DAWAH_CARD_AUTO_SECRET`.
+2. Supabase project `hcanzohgtnzhchjnwfdw` → Project Settings → Edge Functions → Secrets → add/update `DAWAH_CARD_AUTO_SECRET`.
+
+Generate a fresh random value of at least 32 characters in a password manager or local password generator, and paste it directly into both dashboards. Do not paste it into ChatGPT, a GitHub issue, source code, Make, or an `.env` file. Do not reuse `DAWAH_WORKER_SECRET` or a Facebook token.
+
+Then open GitHub → Actions → Auto photo cards → Run workflow. The workflow checks that the secret exists and is long enough before downloading Chromium; the Edge Function then confirms that both values match. A successful run should progress past `pending`, generate cards for approved queue items, and commit the card records. With no human-approved Quran queue items, it will report that there is nothing ready rather than publishing anything.
+
 ## Remaining launch blockers
 
 1. Reconcile the failed Quran sequence 3 against the actual Facebook Page post before retrying or advancing.
