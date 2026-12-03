@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateHadithFile, nonEmptyArabicRecords, mapTranslationRecords, assignSequenceNumbers } from "./hadith-import.mjs";
+import { validateHadithFile, nonEmptyArabicRecords, mapTranslationRecords, assignSequenceNumbers } from "../supabase/functions/dawah-hadith-arabic-collector/hadith-import.mjs";
 
 test("accepts multiple editions in one source file", () => {
   const rows = validateHadithFile({ hadiths: [{ hadithnumber: 402 }, { hadithnumber: 402.2 }] }, 402);
