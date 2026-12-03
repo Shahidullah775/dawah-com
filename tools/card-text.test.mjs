@@ -29,9 +29,10 @@ test("does not strip a leading verse number", () => {
   assert.equal(result.footnoteMarkersPreserved, true);
 });
 
-test("normalizes whitespace only; it does not rewrite words or punctuation", () => {
-  const result = prepareBengali("একটি  বাক্য\nদ্বিতীয় বাক্য — [৩]!");
-  assert.equal(result.text, "একটি বাক্য দ্বিতীয় বাক্য — [৩]!");
+test("preserves whitespace and line breaks exactly", () => {
+  const source = "একটি  বাক্য\nদ্বিতীয় বাক্য — [৩]!";
+  const result = prepareBengali(source);
+  assert.equal(result.text, source);
   assert.equal(result.textExact, true);
   assert.equal(result.footnoteMarkersPreserved, true);
 });

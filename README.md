@@ -1,75 +1,86 @@
-# Dawah.com
+# Dawah
 
 বাংলাভাষী পাঠকদের জন্য কোরআন, হাদিস, অনুবাদ, ব্যাখ্যা এবং প্রকাশনা আর্কাইভ।
 
 ## Live site
 
-- Public website: https://dawah-com-source.vercel.app/
-- Admin panel: https://dawah-com-source.vercel.app/admin.html
-- Quran: https://dawah-com-source.vercel.app/quran.html
-- Hadith: https://dawah-com-source.vercel.app/hadith.html
-- Archive: https://dawah-com-source.vercel.app/archive.html
+- Current live legacy website: https://dawah-com.vercel.app/
+- Current legacy admin: https://dawah-com.vercel.app/admin.html
+- New Git-connected project target: https://dawah-com-source.vercel.app/ (preview deployments only until PR #8 is merged and a production deployment is verified)
+- New admin after deployment: https://dawah-com-source.vercel.app/admin.html
+- New Quran page: https://dawah-com-source.vercel.app/quran.html
+- New Hadith page: https://dawah-com-source.vercel.app/hadith.html
+- New photo cards: https://dawah-com-source.vercel.app/cards.html
+- New sources and licenses: https://dawah-com-source.vercel.app/sources.html
+- New archive: https://dawah-com-source.vercel.app/archive.html
+
+The Git-connected `dawah-com-source` project currently has preview deployments only and no production alias. The separate legacy `dawah-com` project currently owns `dawah-com.vercel.app`. `dawah.com` is not attached to either project and currently leads to a domain-parking page.
 
 ## Stack
 
 - Static HTML, CSS and browser JavaScript
-- Supabase Auth, Postgres and Edge Functions
+- Supabase Auth, Postgres, Storage and Edge Functions
 - Vercel hosting
-- GitHub Actions for basic JavaScript syntax validation
+- Make.com Scheduled Publisher and Comment Dispatcher
+- GitHub Actions: JavaScript tests, Playwright card-render smoke test and Deno Edge Function type-checks
 
-## Repository layout
+## Content integrity
 
-```
-.
-├── index.html
-├── admin.html
-├── quran.html
-├── hadith.html
-├── archive.html
-├── assets/
-│   ├── site.css
-│   └── site.js
-├── supabase/
-│   └── migrations/
-└── .github/workflows/ci.yml
-```
+- Quran Arabic: pinned Tanzil Quran Text, Uthmani 1.1, CC BY 3.0. The exact source file is SHA-256 verified and stored privately. Bismillah is displayed as a separate line where the Tanzil source includes it with the first ayah; the complete original source line is retained.
+- Quran Bengali: QuranEnc, Dr. Abu Bakr Muhammad Zakaria, `bengali_zakaria`, version `1.1.1`. Preserve wording, footnote markers and leading verse numbers; do not strip, paraphrase or truncate.
+- Hadith: imported Arabic/Bengali editions remain candidates until dataset-level rights, translator attribution, numbering alignment and scholar/editorial review are documented. No Hadith record is approved for publication.
+- Public pages show only records with `is_published = true`.
+- Quran stream slots share a single sequence counter; Hadith collections have independent counters.
+- Sequence counters advance only after a confirmed post and required comment IDs are recorded.
+
+See [CONTENT-SOURCES.md](CONTENT-SOURCES.md) and the public [sources page](https://dawah-com-source.vercel.app/sources.html).
+
+## Automation status
+
+The Make Scheduled Publisher scenario (`8765714`) and Comment Dispatcher scenario (`8766765`) are active and have a healthy Facebook Pages connection. The Publisher has a guarded photocard route: it publishes only when an approved, source-current card has a signed image URL; if the card is unavailable, it releases the queue claim instead of publishing text-only content.
+
+Supabase `private.dawah_settings.automation_enabled` is intentionally **false**. Therefore scheduled worker calls return `paused`; a successful Make run is not proof of a Facebook post. The system is not authorized for new live publishing yet.
+
+One legacy text-only post for Quran sequence 3 was created on 2026-11-24 after the old card lookup returned `has_card=false`. Its post ID and Make execution evidence are recorded in a `needs_reconciliation` slot run. The sequence is blocked from retry until an owner reviews that existing post. Do not replay it.
+
+Daily target schedule (Asia/Dhaka): Quran 05:45, 16:45 and 20:45; Bukhari 09:00; Muslim 13:45; Tirmidhi 18:15. Hadith slots remain blocked by source-rights and editorial gates.
+
+Before enabling automation:
+1. Reconcile Quran sequence 3 against the existing Facebook post.
+2. Complete human review of the next Quran translations, footnotes and references.
+3. Resolve Hadith rights, translator and numbering evidence or keep Hadith publishing disabled.
+4. Merge/deploy the current source-preserving code and verify deployed Edge Function versions.
+5. Run a no-publish end-to-end test of cards, signed URLs, claim/release, comment dispatch and retry recovery.
+6. Obtain explicit authorization for one controlled Facebook test post.
+
+See [FACEBOOK-AUTOMATION.md](FACEBOOK-AUTOMATION.md).
 
 ## Development
 
 This is a static website. Serve the repository root with any static HTTP server, or import the repository into Vercel and set the framework preset to **Other** with no build command and the repository root as the output directory.
 
-The public browser client uses the Supabase publishable/anon key. This key is designed to be public; database access must remain protected by Row Level Security. Never commit a Supabase service-role key, Facebook Page access token, passwords, or other secrets.
+The public browser client uses the Supabase publishable/anon key. This key is designed to be public; database access must remain protected by Row Level Security. Never commit a Supabase service-role key, Facebook Page access token, worker secret, webhook secret, passwords or other credentials.
 
-## Content integrity
+## Pinned Tanzil source import
 
-- Do not invent Quran verses, hadith wording, translations, commentary, or references.
-- Verify every Arabic text and citation against a trusted source before approval.
-- Public pages show only records with `is_published = true`.
-- Quran stream slots share a single sequence counter; hadith collections have independent counters.
-- Advance sequence counters only after confirmed successful publication to the destination platform.
+The production database already contains the verified Uthmani 1.1 source archive and 6,236 verse references. To import it into a fresh/rebuilt project, apply the Supabase migrations, then run:
 
-## Automation status
+```sh
+node scripts/import-tanzil.mjs
+```
 
-Facebook Page connection and the secure worker API are connected, but the scheduled publisher workflow is **not yet live**. No GitHub scheduled job should publish content until the Facebook Page, secure server-side token storage, publishing worker, error handling, and successful end-to-end tests are complete. The admin automation switch is intentionally kept off until then.
+The process requires `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` as environment variables. The script downloads the pinned source, verifies its SHA-256 and calls the service-role-only `dawah_tanzil_import` RPC. Do not create a `.env` file, paste credentials into chat, or commit secrets.
+
+## Database migration ledger note
+
+The connected production database changes were applied directly through SQL and then captured as migration files in this branch. The Supabase remote migration ledger has not yet been reconciled with the new 20261203... files. Before running `supabase db push` from a local checkout, reconcile the migration history with the actual production schema; do not reset or blindly repair the production database. The new indexes, grants and function definitions are idempotent, and the legacy-content reconciliation migration becomes a no-op once its rows are verified.
 
 ## Security
 
 See [SECURITY.md](SECURITY.md). Report exposed secrets immediately and rotate them; do not place secrets in issues or commits.
 
+## Admin content editor and photo cards
 
-## Admin content editor
+The Admin Panel saves Arabic and Bengali text, reference, Tafhim-ul-Quran, Tafsir Ibn Kathir, additional source notes, external tafsir URLs, translation provenance and Arabic source/version.
 
-The Admin Panel now saves the complete editorial record for each queue item: Arabic and Bengali text, reference, Tafhim-ul-Quran, Tafsir Ibn Kathir, additional source notes, external tafsir URLs, translation provenance, and Arabic text source/version. The dashboard read RPC returns these fields for editing. The database migration is `20261123222832_dawah_admin_content_sources_fields`.
-
-## AI Photo Card Studio (admin)
-
-Admin → **AI ফটো কার্ড স্টুডিও** creates Quran/Hadith photo cards.
-
-- **Text comes only from the database.** Arabic (with harakat as stored), Bengali translation and reference are drawn on a canvas from the queue record and shown read-only. AI never writes, edits or receives the religious text.
-- **AI makes only the background.** The `dawah-card-api` Edge Function picks a calm theme from a fixed category list (using only the Bengali meaning), builds a fixed text-free prompt through the Vercel AI Gateway, and stores the image in the private `dawah-card-images` bucket. Backgrounds can also be uploaded or reused from the Image Library (subject, content ID, date and source are recorded).
-- **Sizes/formats:** 1:1 (1080×1080), 4:5 (1080×1350), 16:9 (1920×1080); PNG and JPG download. Text is auto-fitted; if it cannot fit, saving is blocked rather than truncating.
-- **Workflow & statuses:** Draft → Generating Image → Designing → Ready for Review → Approved → (Scheduled → Published reserved for Facebook phase), plus Failed (reason shown, retry available). Any edit clears approval; approval is refused if the source record changed after export.
-- **Website:** after approval, "ওয়েবসাইটে প্রকাশ" lists the card on `/cards.html` via the read-only `dawah-public-cards` function. Editing, un-approving or changing the source record removes it automatically.
-- **Facebook:** the Make Scheduled Publisher now has a guarded photocard route: after a queue claim it looks up an approved, source-current card; it uses `CreatePostWithPhotos` only when a signed image URL exists and releases the claim if no card exists. The scenario remains inactive; no live post has been made by this feature. Do not activate until an admin has created and approved a card and a controlled test is authorized. See FACEBOOK-AUTOMATION.md.
-
-Database: migrations `202611240006`, `…0007`, `…0008`, and `20261124160204`, `20261124160743`, `20261124161108`, `20261124161254` (private photo-card tables; service-role-only RPCs; source-staging client grants revoked; RLS remains enabled).
+The AI Photo Card Studio is a separate optional design tool: AI may create a background only; religious text remains database-sourced and read-only. The scheduled Quran auto-card pipeline is deterministic and does not use AI or paid image generation. It renders a white 1080×1080 card with the Dawah mark, Bismillah when present, full Arabic verse, full Bengali translation, footnote markers, Tanzil copyright/version/license credit, reference and verified production hostname. If text cannot fit, card creation is blocked rather than truncating the text.

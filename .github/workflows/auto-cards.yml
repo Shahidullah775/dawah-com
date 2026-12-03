@@ -16,6 +16,14 @@ jobs:
         run: node --check tools/render-cards.mjs
       - name: Verify source-text preservation tests
         run: node --test tools/card-text.test.mjs
+      - name: Preflight card automation credentials without printing them
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          DAWAH_CARD_AUTO_SECRET: ${{ secrets.DAWAH_CARD_AUTO_SECRET }}
+        run: |
+          test -n "$SUPABASE_URL" || { echo "::error::SUPABASE_URL is missing in GitHub Actions secrets"; exit 1; }
+          test -n "$DAWAH_CARD_AUTO_SECRET" || { echo "::error::DAWAH_CARD_AUTO_SECRET is missing in GitHub Actions secrets"; exit 1; }
+          test "${#DAWAH_CARD_AUTO_SECRET}" -ge 24 || { echo "::error::DAWAH_CARD_AUTO_SECRET is too short; use a fresh value of at least 32 characters"; exit 1; }
       - name: Install renderer
         run: npm install --no-save playwright@1.49.1 && npx playwright install --with-deps chromium
       - name: Render and commit verified cards

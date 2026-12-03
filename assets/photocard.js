@@ -99,16 +99,9 @@
 
   /* ---------- text from the database row (never edited) ---------- */
   function C() { return st.content || {}; }
-  function isLongQuranContent(c) {
-    c = c || {};
-    return c.content_type !== "hadith" &&
-      /quran|কুরআন/i.test(String(c.source_name || "")) &&
-      String(c.bengali_translation || "").trim().length > 130;
-  }
   function arabicText() {
-    // Long Quran verse cards show the complete Bengali translation only.
-    if (isLongQuranContent(C())) return "";
-    return (C().arabic_text || "").trim();
+    // Preserve the full Arabic text; Bismillah is a separate source segment when present.
+    return [C().bismillah_text, C().arabic_text].filter(function (v) { return !!String(v || "").trim(); }).join("\n\n").trim();
   }
   function bengaliText() {
     var c = C(); var v = st.design.bnSource === "card_text" ? c.card_text : c.bengali_translation;
@@ -575,6 +568,7 @@
     if (!st.content) { b.appendChild(el("p", { class: "pcs-muted", text: "কোনো কনটেন্ট নির্বাচিত নয়।" })); return; }
     var c = st.content;
     b.appendChild(el("div", { class: "pcs-ref", text: (c.source_name || "") + " #" + (c.sequence_no || "") + " — " + (c.reference_text || "") }));
+    if (c.bismillah_text) b.appendChild(el("div", { class: "pcs-ar pcs-bismillah", dir: "rtl", lang: "ar", text: c.bismillah_text }));
     b.appendChild(el("div", { class: "pcs-ar", dir: "rtl", lang: "ar", text: c.arabic_text || "" }));
     b.appendChild(el("div", { class: "pcs-bn", text: c.bengali_translation || "" }));
     if (c.arabic_source || c.translation_source) b.appendChild(el("small", { class: "pcs-muted", text: creditText() }));

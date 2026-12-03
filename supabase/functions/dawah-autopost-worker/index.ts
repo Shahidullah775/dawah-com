@@ -45,6 +45,24 @@ Deno.serve(async (req: Request) => {
       if (error) throw error;
       return json(data ?? { status: "empty" });
     }
+    if (op === "claim_comment") {
+      const { data, error } = await supabase.rpc("dawah_worker_claim_comment_job");
+      if (error) throw error;
+      return json(data ?? { status: "empty" });
+    }
+    if (op === "finish_comment") {
+      const jobId = String(body.job_id ?? "");
+      const commentId = String(body.facebook_comment_id ?? "");
+      const errorMessage = body.error_message == null ? null : String(body.error_message).slice(0, 1000);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(jobId)) {
+        return json({ error: "valid_job_id_required" }, 400);
+      }
+      const { data, error } = await supabase.rpc("dawah_worker_finish_comment_job", {
+        p_job_id: jobId, p_comment_id: commentId || null, p_error: errorMessage,
+      });
+      if (error) throw error;
+      return json({ success: data === true });
+    }
     const queueId = String(body.queue_id ?? "");
     const claimToken = String(body.claim_token ?? "");
     const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -85,8 +103,12 @@ Deno.serve(async (req: Request) => {
     }
     if (op === "release") {
       const message = String(body.error_message ?? "Publishing attempt failed").slice(0, 1000);
+      const outcome = body.outcome == null ? null : String(body.outcome);
+      if (outcome !== null && !["not_attempted", "failed_definitive", "ambiguous"].includes(outcome)) {
+        return json({ error: "invalid_release_outcome" }, 400);
+      }
       const { data, error } = await supabase.rpc("dawah_worker_release", {
-        p_queue_id: queueId, p_claim_token: claimToken, p_error: message,
+        p_queue_id: queueId, p_claim_token: claimToken, p_error: message, p_outcome: outcome,
       });
       if (error) throw error;
       return json({ success: data === true });

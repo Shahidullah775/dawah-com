@@ -34,14 +34,22 @@ Deno.serve(async (req: Request) => {
     const payload = await response.json();
     if (!Array.isArray(payload.result) || payload.result.length === 0) throw new Error("empty_or_invalid_sura_response");
 
+    const { data: tanzilRows, error: tanzilError } = await supabase.rpc("dawah_tanzil_get_sura", { p_sura: sura });
+    if (tanzilError || !Array.isArray(tanzilRows) || tanzilRows.length !== payload.result.length) {
+      throw new Error("tanzil_uthmani_1_1_reference_unavailable_or_incomplete");
+    }
+    const tanzilByAya = new Map(tanzilRows.map((item: Record<string, unknown>) => [Number(item.aya_number), item]));
+
     let previousGlobalId = 0;
     const rows = payload.result.map((row: Record<string, unknown>, index: number) => {
       const rowSura = Number(row.sura);
       const aya = Number(row.aya);
       const globalId = Number(row.id);
+      const tanzil = tanzilByAya.get(aya) as Record<string, unknown> | undefined;
       if (rowSura !== sura || aya !== index + 1 || !Number.isInteger(globalId) || globalId <= previousGlobalId ||
           typeof row.arabic_text !== "string" || !row.arabic_text.trim() ||
-          typeof row.translation !== "string" || !row.translation.trim()) {
+          typeof row.translation !== "string" || !row.translation.trim() ||
+          !tanzil || typeof tanzil.arabic_text !== "string" || !tanzil.arabic_text.trim()) {
         throw new Error(`source_integrity_check_failed_at_aya_${index + 1}`);
       }
       previousGlobalId = globalId;
@@ -53,11 +61,18 @@ Deno.serve(async (req: Request) => {
         translation_key: TRANSLATION_KEY,
         sura_number: sura,
         aya_number: aya,
-        arabic_text: row.arabic_text,
+        arabic_text: tanzil.arabic_text,
+        source_arabic_text: row.arabic_text,
+        tanzil_arabic_text: tanzil.tanzil_arabic_text,
+        bismillah_text: tanzil.bismillah_text,
+        arabic_source: "Tanzil Quran Text (Uthmani 1.1; CC BY 3.0), verbatim source; Bismillah segmented separately",
+        arabic_source_verified: true,
+        arabic_source_evidence_url: tanzil.arabic_source_evidence_url,
+        arabic_source_sha256: tanzil.arabic_source_sha256,
+        arabic_source_version: tanzil.arabic_source_version,
         bengali_translation: row.translation,
         footnotes: typeof row.footnotes === "string" ? row.footnotes : null,
         reference_text: `সূরা ${sura}, আয়াত ${aya}`,
-        arabic_source: "QuranEnc API Arabic field; exact-text comparison against Tanzil Uthmani v1.1 has not yet been verified; human source review required",
         raw_source: row,
       };
     });

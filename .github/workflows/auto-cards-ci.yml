@@ -3,6 +3,14 @@ on:
   pull_request:
     paths:
       - "tools/**"
+      - "assets/**"
+      - "admin.html"
+      - "index.html"
+      - "cards.html"
+      - "sources.html"
+      - "quran.html"
+      - "hadith.html"
+      - "archive.html"
       - ".github/workflows/auto-cards*.yml"
 jobs:
   test:
@@ -12,8 +20,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Check renderer syntax
-        run: node --check tools/render-cards.mjs
+      - name: Check renderer and browser scripts syntax
+        run: |
+          node --check tools/render-cards.mjs
+          node --check assets/site.js
+          node --check assets/photocard.js
       - name: Test text preservation
         run: node --test tools/card-text.test.mjs
       - name: Install Playwright for offline smoke test
