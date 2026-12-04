@@ -104,7 +104,12 @@ async function render(page, item, photoDataUrl) {
 
     // Small title line above the footer; title is source-provided, never invented.
     ctx.fillStyle = "rgba(255,255,255,0.86)";
-    ctx.font = '500 24px "Hind Siliguri"';
+    let titleSize = 24;
+    ctx.font = `500 ${titleSize}px "Hind Siliguri"`;
+    while (titleSize > 16 && ctx.measureText(title).width > SIZE.width - pad * 2) {
+      titleSize -= 1; ctx.font = `500 ${titleSize}px "Hind Siliguri"`;
+    }
+    if (ctx.measureText(title).width > SIZE.width - pad * 2) return { ok: false, reason: "story_title_does_not_fit" };
     ctx.fillText(title, SIZE.width / 2, 1250);
     ctx.fillStyle = "rgba(255,255,255,0.9)";
     ctx.font = '600 22px "Hind Siliguri"';
@@ -140,7 +145,8 @@ let failures = 0;
 for (const item of items) {
   try {
     if (item.review_status !== "approved" || item.source_verified !== true ||
-        !item.card_image_path || !item.card_image_license || !item.card_image_attribution) {
+        !item.card_image_path || !item.card_image_license || !item.card_image_attribution ||
+        !item.card_visual_brief || !item.image_search_query) {
       throw new Error("story/source/image license gate failed");
     }
     const photoResponse = await fetch(item.background_url);
@@ -171,9 +177,8 @@ for (const item of items) {
       hook_nonempty: true,
       no_truncation: true,
       bengali_font_loaded: true,
-      // Story visual briefs and image search are deliberately symbolic/non-portrait;
-      // any image failing that rule must be rejected during source curation, not published.
-      prophet_imagery_absent: true,
+      // The brief is present; whether the image avoids all prophet depictions remains a separate human visual-review gate.
+      visual_brief_present: Boolean(item.card_visual_brief),
       background_hash_verified: true,
       hook_font_px: rendered.hookFontPx,
       hook_lines: rendered.hookLines,
