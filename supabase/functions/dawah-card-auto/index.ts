@@ -1,8 +1,8 @@
-// Narrow automation endpoint for the card renderer (GitHub Actions). verify_jwt=false; auth is a
-// dedicated shared secret that grants ONLY: list pending items, get a signed upload URL, commit a card.
+// Card automation API: existing Quran/Hadith flow plus a separate licensed-story-photo flow.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const CARD_BUCKET = "dawah-cards";
-const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const STORY_BUCKET = "dawah-story-images";
+const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const H = { "content-type": "application/json", "cache-control": "no-store" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: H });
 function eq(a: string, b: string) {
@@ -37,6 +37,66 @@ Deno.serve(async (req) => {
       if (error) return json({ error: "commit_refused", detail: error.message }, 422);
       return json(data);
     }
+
+    if (b.action === "story_pending") {
+      const limit = Math.max(1, Math.min(Number(b.limit) || 2, 5));
+      const { data: rows, error } = await admin.from("dawah_story_library")
+        .select("id,story_no,title_bn,card_hook_bn,card_visual_brief,image_search_query,card_image_path,card_image_sha256,card_image_source_url,card_image_license,card_image_attribution,image_mood,source_verified,review_status,visual_review_status,facebook_caption_bn,story_text_bn,lesson_bn,source_name,source_reference")
+        .eq("review_status", "approved").eq("source_verified", true)
+        .in("card_status", ["queued", "failed"])
+        .not("card_image_path", "is", null).is("story_card_path", null)
+        .order("story_no", { ascending: true }).limit(limit);
+      if (error) throw error;
+      const items = [];
+      for (const row of rows ?? []) {
+        const { data: signed, error: signError } = await admin.storage.from(STORY_BUCKET).createSignedUrl(row.card_image_path, 900);
+        if (signError || !signed?.signedUrl) throw signError ?? new Error("story_image_sign_failed");
+        items.push({ ...row, background_url: signed.signedUrl });
+      }
+      return json({ items });
+    }
+    if (b.action === "story_upload_url") {
+      const storyId = String(b.story_id ?? "");
+      if (!ID_RE.test(storyId) || b.ext !== "jpg") return json({ error: "bad_input" }, 400);
+      const path = `story-cards/${storyId}/${crypto.randomUUID()}.jpg`;
+      const { data, error } = await admin.storage.from(STORY_BUCKET).createSignedUploadUrl(path);
+      if (error || !data) throw error ?? new Error("story_upload_url");
+      return json({ path, token: data.token, bucket: STORY_BUCKET });
+    }
+    if (b.action === "story_commit") {
+      const storyId = String(b.story_id ?? "");
+      const cardPath = String(b.card_path ?? "");
+      const gate = b.gate ?? {};
+      if (!ID_RE.test(storyId) || !cardPath.startsWith(`story-cards/${storyId}/`) ||
+          !/^[a-f0-9]{64}$/i.test(String(b.sha256 ?? ""))) return json({ error: "bad_input" }, 400);
+      const required = ["ok","source_verified","license_valid","hook_nonempty","no_truncation","bengali_font_loaded","visual_brief_present"];
+      if (!required.every((key) => gate[key] === true)) return json({ error: "story_card_gate_failed" }, 422);
+      const { data, error } = await admin.from("dawah_story_library")
+        .update({
+          story_card_path: cardPath,
+          story_card_sha256: String(b.sha256).toLowerCase(),
+          card_status: "ready",
+          card_generated_at: new Date().toISOString(),
+          publish_error: null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", storyId).eq("review_status", "approved").eq("source_verified", true)
+        .not("card_image_path", "is", null).in("card_status", ["queued","failed"])
+        .select("id,story_no,card_status,publish_status,scheduled_at").maybeSingle();
+      if (error) throw error;
+      if (!data) return json({ error: "story_not_eligible_for_card_commit" }, 409);
+      return json({ success: true, story: data });
+    }
+    if (b.action === "story_fail") {
+      const storyId = String(b.story_id ?? "");
+      if (!ID_RE.test(storyId)) return json({ error: "bad_input" }, 400);
+      const { error } = await admin.from("dawah_story_library")
+        .update({ card_status: "failed", publish_error: String(b.error ?? "Story card render failed").slice(0, 500), updated_at: new Date().toISOString() })
+        .eq("id", storyId).eq("review_status", "approved").eq("source_verified", true)
+        .in("card_status", ["queued","failed"]);
+      if (error) throw error;
+      return json({ success: true });
+    }
     return json({ error: "unknown_action" }, 400);
-  } catch (e) { return json({ error: "server", detail: String((e as Error).message ?? e) }, 500); }
+  } catch (e) { return json({ error: "server", detail: String((e as Error).message ?? e).slice(0,500) }, 500); }
 });
