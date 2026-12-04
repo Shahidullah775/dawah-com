@@ -53,3 +53,5 @@ before insert or update of review_status, source_verified, card_status, story_ca
 on public.dawah_story_library
 for each row execute function private.dawah_story_publish_gate();
 -- The deployed story worker, card lookup, and image collector sources are kept under supabase/functions/.
+
+-- Keep the comment completion handler in the story-aware worker; comment automation is unchanged.
