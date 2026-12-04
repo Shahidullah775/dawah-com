@@ -153,15 +153,13 @@ for (const item of items) {
       throw new Error("source-preservation gate failed: " + JSON.stringify(gate));
     }
 
-    const kindLabel = item.content_type === "quran" ? "আল-কুরআন" : "হাদিস";
-    const credit = kindLabel + " · প্রাথমিক উৎস: " + item.translation_source;
     const rendered = await render(page, bengali);
     if (!rendered.bengaliFontOk) throw new Error("Bengali font did not load");
     if (!rendered.ok || !rendered.noTruncation) throw new Error("layout gate: " + rendered.reason);
 
     Object.assign(gate, {
       bengali_font_loaded: true, bengali_font_px: rendered.bengaliPx, bengali_lines: rendered.bengaliLines,
-      reference_font_px: rendered.referencePx, source_link_included: true,
+      card_contains_only_bengali: rendered.cardContainsOnlyBengali,
       no_truncation: rendered.noTruncation, ok: true,
     });
 
