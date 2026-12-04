@@ -7,11 +7,11 @@ update public.dawah_story_library
 set image_exclude_terms = case story_no
   when 2 then array['statue','deity','god','idol','temple']
   when 3 then array['diagram','graph','chart','formation model','video']
-  when 4 then array['oryx','antelope','wildlife','flower','blossom','animal']
+  when 4 then array['tawaf','diagram','map','illustration','drawing','pilgrims','kaaba','oryx','antelope','wildlife','flower','blossom','animal']
   when 9 then array['graffiti','bridge','street sign','indian land']
-  when 10 then array['modern wall','concrete wall','brick wall']
+  when 10 then array['museum','sculpture','art installation','gallery','modern art','roman','palace','modern wall','concrete wall','brick wall']
   when 11 then array['boat','fish','euphrates','river boat']
-  when 13 then array['turtle','tortoise','reptile']
+  when 13 then array['turtle','tortoise','reptile','car','racing','indianapolis','nascar']
   when 16 then array['rome','roman','lateran','vatican','italy']
   when 17 then array['fish','dried','market','dried market']
   else image_exclude_terms end,
