@@ -270,7 +270,7 @@ SELECT r.queue_id, r.id, 'rights_gate_review_required',
        'system'
 FROM private.dawah_slot_runs r
 WHERE r.queue_id = '041122b3-15d6-4a1d-9566-af1094b407c5'
-  AND r.facebook_post_id = '147480226237564645'
+  AND r.facebook_post_id = '1474802262379886_122104337637564645'
   AND NOT EXISTS (
     SELECT 1 FROM private.dawah_reconciliation_log l
     WHERE l.queue_id = r.queue_id
