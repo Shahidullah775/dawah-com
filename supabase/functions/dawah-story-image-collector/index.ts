@@ -56,6 +56,74 @@ Deno.serve(async (req: Request) => {
   });
   if (authError || authorized !== true) return reply({ error: "unauthorized" }, 401);
 
+  let body: Record<string, unknown> = {};
+  try { body = await req.json(); } catch { body = {}; }
+
+  if (body.action === "visual_review_queue") {
+    const { data: pending, error } = await supabase
+      .from("dawah_story_library")
+      .select("id,story_no,title_bn,card_hook_bn,card_visual_brief,image_mood,card_image_source_url,card_image_license,card_image_attribution,card_image_path,story_card_path")
+      .eq("review_status", "approved")
+      .eq("source_verified", true)
+      .eq("card_status", "ready")
+      .eq("visual_review_status", "pending")
+      .not("story_card_path", "is", null)
+      .order("story_no", { ascending: true })
+      .limit(10);
+    if (error) return reply({ error: "visual_review_queue_failed", detail: error.message }, 500);
+    const items = [];
+    for (const item of pending ?? []) {
+      const [card, background] = await Promise.all([
+        supabase.storage.from("dawah-story-images").createSignedUrl(item.story_card_path, 1800),
+        item.card_image_path
+          ? supabase.storage.from("dawah-story-images").createSignedUrl(item.card_image_path, 1800)
+          : Promise.resolve({ data: null, error: null }),
+      ]);
+      if (card.error || !card.data?.signedUrl) continue;
+      items.push({
+        story_id: item.id, story_no: item.story_no, title_bn: item.title_bn,
+        card_hook_bn: item.card_hook_bn, card_visual_brief: item.card_visual_brief,
+        image_mood: item.image_mood, card_image_source_url: item.card_image_source_url,
+        card_image_license: item.card_image_license, card_image_attribution: item.card_image_attribution,
+        card_url: card.data.signedUrl,
+        background_url: background.data?.signedUrl ?? null,
+      });
+    }
+    return reply({ success: true, count: items.length, items });
+  }
+
+  if (body.action === "approve_visual" || body.action === "reject_visual") {
+    const storyId = String(body.story_id ?? "");
+    const note = String(body.note ?? "").slice(0, 500);
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(storyId)) {
+      return reply({ error: "valid_story_id_required" }, 400);
+    }
+    const approved = body.action === "approve_visual";
+    const update: Record<string, unknown> = {
+      visual_review_status: approved ? "approved" : "rejected",
+      visual_reviewed_at: new Date().toISOString(),
+      visual_review_note: note || (approved ? "Photo/card visually reviewed" : "Photo/card rejected during visual review"),
+      updated_at: new Date().toISOString(),
+    };
+    if (!approved) {
+      update.publish_status = "not_scheduled";
+      update.publish_error = note || "Visual review rejected this story card";
+    }
+    const { data, error } = await supabase
+      .from("dawah_story_library")
+      .update(update)
+      .eq("id", storyId)
+      .eq("review_status", "approved")
+      .eq("source_verified", true)
+      .eq("card_status", "ready")
+      .not("story_card_path", "is", null)
+      .select("id,story_no,visual_review_status,publish_status,scheduled_at")
+      .maybeSingle();
+    if (error) return reply({ error: "visual_review_update_failed", detail: error.message }, 500);
+    if (!data) return reply({ error: "story_not_ready_for_visual_review" }, 409);
+    return reply({ success: true, story: data });
+  }
+
   const { data: stories, error: listError } = await supabase
     .from("dawah_story_library")
     .select("id,story_no,title_bn,image_search_query,image_mood")
