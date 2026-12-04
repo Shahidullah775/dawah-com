@@ -219,30 +219,11 @@ Deno.serve(async (req: Request) => {
 
   if (staff.role !== "admin") return json({ error: "Admin permission required" }, 403, origin);
 
-  if (body.action === "manual_confirm_publish") {
-    const payload = (body.payload && typeof body.payload === "object") ? body.payload as Record<string, unknown> : {};
-    const queueId = String(payload.id ?? "");
-    const facebookPostId = String(payload.facebook_post_id ?? "");
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(queueId)
-        || !/^1474802262379886_[0-9]{8,}$/.test(facebookPostId)) {
-      return json({ error: "একটি বৈধ কনটেন্ট ID এবং Dawah.com পেজের Facebook post ID দিন" }, 400, origin);
-    }
-    const { data, error } = await admin.rpc("dawah_manual_confirm_publish", {
-      p_actor: userData.user.id, p_queue_id: queueId, p_facebook_post_id: facebookPostId,
-    });
-    if (error) return json({ error: error.message }, 400, origin);
-    await admin.rpc("dawah_log_activity", {
-      p_actor: userData.user.id, p_action: "publish",
-      p_details: { area: "manual_facebook_publish_confirmation", queue_id: queueId, facebook_post_id: facebookPostId },
-    });
-    return json({ result: data }, 200, origin);
-  }
-
   if (body.action === "update_settings") {
     const mode = body.publishing_mode;
     const automation = body.automation_enabled;
-    if (!["auto", "approval"].includes(String(mode)) || typeof automation !== "boolean" || automation !== false) {
-      return json({ error: "স্বয়ংক্রিয় Facebook মূল পোস্ট স্থায়ীভাবে বন্ধ; ম্যানুয়াল প্রকাশনা ব্যবহার করুন" }, 403, origin);
+    if (!["auto", "approval"].includes(String(mode)) || typeof automation !== "boolean") {
+      return json({ error: "Invalid settings" }, 400, origin);
     }
     const { data: settingsRows, error } = await admin.rpc("dawah_update_settings", {
       p_mode: mode, p_automation_enabled: automation,
@@ -271,7 +252,7 @@ Deno.serve(async (req: Request) => {
       if (times.length !== expected || times.some(t => !/^([01]\d|2[0-3]):[0-5]\d$/.test(t.trim()))) {
         return json({ error: "সময় HH:MM ফরম্যাটে দিন; কোরআনের জন্য তিনটি সময় আবশ্যক" }, 400, origin);
       }
-      if (item.enabled !== false) return json({ error: "স্বয়ংক্রিয় Facebook মূল পোস্ট স্থায়ীভাবে বন্ধ; কোনো স্লট চালু করা যাবে না" }, 403, origin);
+      if (typeof item.enabled !== "boolean") return json({ error: "সক্রিয়/বন্ধ অবস্থা সঠিক নয়" }, 400, origin);
     }
     if (seen.size !== validIds.size) return json({ error: "সব স্লট অন্তর্ভুক্ত করতে হবে" }, 400, origin);
     for (const item of body.slots as Array<Record<string, unknown>>) {
