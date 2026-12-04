@@ -140,8 +140,18 @@ Deno.serve(async (req: Request) => {
       updated_at: new Date().toISOString(),
     };
     if (!approved) {
+      // Detach the rejected files but do not delete them from storage; the collector can retry with a new licensed photo.
       update.publish_status = "not_scheduled";
       update.publish_error = note || "Visual review rejected this story card";
+      update.card_status = "failed";
+      update.card_image_path = null;
+      update.card_image_source_url = null;
+      update.card_image_license = null;
+      update.card_image_attribution = null;
+      update.card_image_sha256 = null;
+      update.card_generated_at = null;
+      update.story_card_path = null;
+      update.story_card_sha256 = null;
     }
     const { data, error } = await supabase
       .from("dawah_story_library")
@@ -176,7 +186,16 @@ Deno.serve(async (req: Request) => {
   for (const story of stories) {
     const { error: markError } = await supabase
       .from("dawah_story_library")
-      .update({ card_status: "generating", updated_at: new Date().toISOString() })
+      .update({
+        card_status: "generating",
+        visual_review_status: "pending",
+        visual_reviewed_at: null,
+        visual_review_note: null,
+        story_card_path: null,
+        story_card_sha256: null,
+        card_generated_at: null,
+        updated_at: new Date().toISOString(),
+      })
       .eq("id", story.id)
       .eq("review_status", "approved")
       .eq("source_verified", true);
@@ -333,6 +352,7 @@ Deno.serve(async (req: Request) => {
           card_image_sha256: digest,
           card_status: "queued",
           card_generated_at: new Date().toISOString(),
+          publish_error: null,
           updated_at: new Date().toISOString(),
         })
         .eq("id", story.id)
