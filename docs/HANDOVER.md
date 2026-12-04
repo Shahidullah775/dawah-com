@@ -13,7 +13,7 @@
 - Supabase project stores content, settings, story library, private queues, storage and scheduled jobs.
 - Make Scheduled Publisher scenario: `8765714` (active; Facebook connection health was `ok` during audit).
 - Make Comment Queue Dispatcher scenario: `8766765` (active; Facebook connection health was `ok` during audit).
-- Story image collector Edge Function: `dawah-story-image-collector` v12.
+- Story image collector Edge Function: `dawah-story-image-collector` v13 (bounded retry batch increased from 4 to 8 stories per run).
 - Story card renderer Edge Function: `dawah-card-auto` v6.
 - Story publisher worker: `dawah-autopost-worker` v14.
 - Story publishing path currently uses Make Scheduled Publisher -> Supabase worker/card lookup -> Facebook -> save publication result.
@@ -51,7 +51,7 @@ Seven recurring story cron jobs are active. The image collector cron runs every 
 - A 30-card renderer batch was run through GitHub Actions. Syntax, secret preflight and Bengali rendering smoke test passed; the batch job completed successfully.
 - Visual review found 24 mismatched cards. They were rejected and detached from story rows; storage objects were not deleted.
 - Search queries and exclusion terms for the 24 rejected stories were refined. The collector subsequently recovered images for four stories; those images still require card rendering and visual review.
-- The six previously approved cards remain the only cards eligible for publication until further cards pass visual review.
+- Seven story cards are currently approved and scheduled; one story has been published. No pending or rejected card is scheduled.
 - Website production deployment is READY; production site returned HTTP 200. Main page, six key routes and the CSS/JS assets were fetched successfully. The served client JS contained no `service_role` or JWT-secret pattern in the read-only scan.
 - Vercel has only the `dawah-com-source.vercel.app` project domain attached; custom domain setup remains unverified.
 - The handover notes are committed in this repository at `docs/HANDOVER.md`.
@@ -60,8 +60,8 @@ Seven recurring story cron jobs are active. The image collector cron runs every 
 ## 5. Outstanding blockers — do not mark handover complete
 
 ### A. Story image quality and supply
-1. 24 of 30 story cards were rejected during visual review because the image did not match the story/brief/mood.
-2. Four replacement images have been collected and are awaiting card rendering/review; the remaining rejected stories still need suitable licensed photographs.
+1. 22 of 30 story cards have been rejected during visual review because the image did not match the story/brief/mood. Two of those stories now have replacement cards visually approved and scheduled; 14 still lack acceptable images.
+2. Eight replacement images have been collected and are queued for rendering/visual review. The collector is configured to retry up to eight stories per 10-minute cycle; each new card still requires manual visual review.
 3. The library has only 30 stories and no verified automatic refill/rotation process after the library is exhausted.
 4. Complete replacement collection, render, human visual review and scheduling. Never auto-approve the whole batch.
 
