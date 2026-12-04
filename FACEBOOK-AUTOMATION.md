@@ -1,3 +1,41 @@
+> ## Latest production audit — 2026-12-04 (supersedes stale status below)
+>
+> **Live state:** Vercel project `dawah-com-source` has a READY production deployment on main commit `693993fd2635560a0a3ee52fa908b6c4200b68c7`. Supabase project `hcanzohgtnzhchjnwfdw` is ACTIVE_HEALTHY. GitHub site-JavaScript CI and the latest Auto photo cards workflow both passed.
+>
+> **Publishing is on a safety hold.** `private.dawah_settings.automation_enabled=false`, `publishing_mode=approval`, timezone `Asia/Dhaka`. The Scheduled Publisher and Comment Queue Dispatcher Make scenarios are both active and their Facebook connection is healthy, but the global switch prevents new posts/comments. The six publisher cron slots remain configured. Quran import is complete; the Quran collector cron is off. Hadith collector cron is off pending rights/provenance review.
+>
+> **Queue as of this audit:** 5 rows marked `published`; 2 rows marked `needs_reconciliation`; 6,234 rows `pending_approval`; no unverified rows remain `approved` or `scheduled`. All five published rows currently have `source_rights_verified=false` and no rights-evidence URL. Do not treat Arabic-source verification as Bengali-translation redistribution permission.
+>
+> **Facebook post records:** three posts were marked published on 2026-12-04 (Quran sequence 4, Bukhari 1, Tirmidhi 1). A fourth post ID was created on 2026-12-04 for Quran sequence 6,237, but confirmation failed; it is quarantined as `needs_reconciliation`. The earlier sequence-3 text-only fallback also has a recorded Facebook post ID and is now quarantined as `needs_reconciliation`. There are 7 distinct Facebook post IDs recorded across 5 published rows and 2 reconciliation rows. Never retry or repost either reconciliation row.
+>
+> - Sequence 1 QuranEnc post: `1474802262379886_122096079273564645`.
+> - Sequence 2 QuranEnc post: `1474802262379886_122096354007564645`.
+> - Sequence 3 legacy text-only post (reconciliation): `1474802262379886_122096498295564645`.
+> - Sequence 4 Tafhimul Quran post: `1474802262379886_122104303767564645`.
+> - Bukhari 1 HadithBD post: `1474802262379886_122104310613564645`.
+> - Tirmidhi 1 HadithBD post: `1474802262379886_122104311057564645`.
+> - Quran sequence 6,237 post (reconciliation): `1474802262379886_122104337637564645`.
+>
+> **Comments:** 14 comment jobs are recorded as posted; 2 comment jobs for the sequence-6,237 post are held as failed; there are no pending comment jobs. The Comment Queue Dispatcher has been activated, ready for future rights-cleared content after the global switch is deliberately re-enabled.
+>
+> **Rights findings / blocker:** HadithBD's published terms prohibit reproducing its material without written permission. The Bukhari 1 and Tirmidhi 1 posts use HadithBD Bengali translations and have no permission evidence in the queue. Tafhimul Quran sequence 4 also has no redistribution-rights evidence. QuranEnc's Bengali translation terms permit republication only under stated conditions; the queue currently has no recorded evidence that those conditions were checked for the existing cards/posts. Do not set `source_rights_verified=true` merely because a source URL exists.
+>
+> **Safeguard now applied in Supabase:** migration `20261204082542_dawah_translation_rights_publication_gate` adds database triggers blocking approval/scheduling/publication, worker claims, approved card commits and pending comments unless both `source_rights_verified=true` and a non-empty `rights_evidence_url` are present. The auto-card pending RPC now filters out unverified items; it currently returns an empty list. Existing Facebook posts and assets were preserved. Migration `20261204083300_reconcile_legacy_text_only_post` records the recovered sequence-3 Facebook ID without reposting.
+>
+> **Card automation:** GitHub Actions run `47290705374` completed successfully. Credential preflight passed; the workflow rendered/committed three cards (Quran sequence 5, Bukhari sequence 2, Tirmidhi sequence 2) before the rights gate was applied. Those queue items are now back in `pending_approval`; the existing private card assets remain preserved but the worker lookup will not return them until rights are verified. The previous HTTP 401 secret mismatch is no longer the current blocker.
+>
+> **Remaining owner decisions before live publishing can resume:**
+> 1. Obtain written redistribution permission for the HadithBD and Tafhimul Quran Bengali translations, or choose verified redistributable replacements.
+> 2. Review QuranEnc's official republication conditions against the actual card/caption and record the evidence URL for each eligible item.
+> 3. Independently inspect the two existing reconciliation posts on the Facebook Page; do not retry them.
+> 4. Only after rights and editorial review are complete, approve eligible queue items and explicitly re-enable `automation_enabled`.
+>
+> **Outstanding non-blocking security warnings:** Supabase leaked-password protection remains disabled; `pg_net` remains in the public schema. Do not move `pg_net` without a tested cron migration. The 27 RLS-enabled/no-policy INFO findings are on private/internal or backup tables and should remain closed to anon/authenticated access.
+>
+> **Preservation:** Do not edit the existing Photocard Studio, `cards.html`, Renderer UI or design system as part of this rights-gate work. Do not delete existing Facebook posts, queue rows, card assets or reconciliation records.
+
+---
+
 # Dawah Facebook Automation — Current Implementation and Launch Gate
 
 Last verified: 2026-12-03  
