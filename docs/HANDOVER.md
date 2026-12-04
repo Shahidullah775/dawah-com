@@ -64,12 +64,12 @@ Seven recurring story cron jobs are active. The image collector cron runs every 
 4. Complete replacement collection, render, human visual review and scheduling. Never auto-approve the whole batch.
 
 ### B. Quran/Hadith content and rights
-1. At the last audit, 6,231 Quran queue items were pending approval with rights flags set true; one pending Quran item had rights unverified. A positive rights flag is not a substitute for content-by-content approval.
+1. At the last audit, 6,231 Quran queue items were pending approval with rights flags set true; one pending item (sequence 5, Al-Kahf 18:10) used Tafhimul Quran and had rights unverified. A positive rights flag is not a substitute for content-by-content approval.
 2. Two Quran items were in `needs_reconciliation`.
 3. One already-published Quran item is Al-Fatiha sequence 4, marked `source_rights_verified = false`, with translation source recorded as Tafhimul Quran and no rights evidence URL. Its Facebook post ID is `1474802262379886_122104303767564645`. Do not silently delete/edit it; obtain rights-holder clarification and decide on a documented correction or takedown.
 4. The Tafheemul Quran Bangla website's published terms say its text and other site content are protected and may not be reproduced, distributed or adapted without explicit permission: https://tafheemulquranbangla.com/tos/ . This is a rights warning, not proof that the website owns every edition of Tafhimul Quran; secure permission from the actual rights holder for the exact translation/edition before further reuse.
 5. One Quran reconciliation item (sequence 6237 / Surah Al-Kahf 18:46) has inconsistent source links/translation provenance despite a positive rights flag. Its Facebook post exists, but its publication timestamp is not recorded; do not retry its comments until the content and post record are reconciled.
-6. Another pending Quran item (sequence 3) has no rights evidence URL and `source_rights_verified = false`.
+6. A second Quran reconciliation item (sequence 3, Al-Fatiha 1:3) identifies QuranEnc Bengali Zakaria v1.1.1 but has no rights evidence URL; its source links also include unrelated Tafheem and other translation sources. Verify the exact API text, footnotes, attribution and source provenance before changing its status.
 7. Keep Quran/Hadith collectors inactive until the source and rights review process is ready.
 
 ### C. Comment queue
