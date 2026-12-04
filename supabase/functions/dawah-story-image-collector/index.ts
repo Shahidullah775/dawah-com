@@ -84,46 +84,101 @@ Deno.serve(async (req: Request) => {
     }
 
     try {
-      const query = [String(story.image_search_query), moodSuffix(story.image_mood)].join(" ");
-      const searchUrl = new URL("https://commons.wikimedia.org/w/api.php");
-      searchUrl.search = new URLSearchParams({
-        action: "query",
-        format: "json",
-        generator: "search",
-        gsrsearch: query,
-        gsrnamespace: "6",
-        gsrlimit: "12",
-        prop: "imageinfo",
-        iiprop: "url|extmetadata",
-        iiurlwidth: "1600",
-      }).toString();
-
-      const searchResponse = await fetch(searchUrl, {
-        headers: { "User-Agent": "DawahComStoryImageBot/1.0 (licensed image retrieval)" },
-      });
-      if (!searchResponse.ok) throw new Error("wikimedia_search_http_" + searchResponse.status);
-      const payload = await searchResponse.json();
-      const pages = Object.values(payload?.query?.pages ?? {}) as Array<Record<string, unknown>>;
+      const rawQuery = String(story.image_search_query ?? "");
+      const baseQuery = rawQuery
+        .replace(/\\b(no people|no human figures|no portraits|symbolic|photography|photograph|documentary|atmospheric|natural)\\b/gi, " ")
+        .replace(/[;,]/g, " ")
+        .replace(/\\s+/g, " ")
+        .trim();
+      const queryVariants = Array.from(new Set([
+        baseQuery,
+        baseQuery.split(/\\s+/).slice(0, 4).join(" "),
+        baseQuery.split(/\\s+/).slice(0, 3).join(" "),
+      ].filter((q) => q.length >= 3)));
 
       let chosen: { imageUrl: string; sourceUrl: string; license: string; licenseUrl: string; attribution: string } | null = null;
-      for (const page of pages) {
-        const info = (page.imageinfo as Array<Record<string, unknown>> | undefined)?.[0];
-        if (!info) continue;
-        const meta = (info.extmetadata ?? {}) as Record<string, unknown>;
-        const license = cleanHtml((meta.LicenseShortName as Record<string, unknown> | undefined)?.value);
-        const licenseUrl = cleanHtml((meta.LicenseUrl as Record<string, unknown> | undefined)?.value);
-        if (!allowedLicense(license) || !licenseUrl) continue;
-        const imageUrl = String(info.thumburl ?? info.url ?? "");
-        const sourceUrl = String(info.descriptionurl ?? "");
-        if (!/^https:\/\//i.test(imageUrl) || !/^https:\/\//i.test(sourceUrl)) continue;
-        const artist = cleanHtml((meta.Artist as Record<string, unknown> | undefined)?.value);
-        const credit = cleanHtml((meta.Credit as Record<string, unknown> | undefined)?.value);
-        const attribution = [artist, credit, license, licenseUrl].filter(Boolean).join(" · ");
-        if (!attribution) continue;
-        chosen = { imageUrl, sourceUrl, license, licenseUrl, attribution };
-        break;
+
+      // First try Wikimedia Commons with shorter, progressively broader queries.
+      for (const query of queryVariants) {
+        const searchUrl = new URL("https://commons.wikimedia.org/w/api.php");
+        searchUrl.search = new URLSearchParams({
+          action: "query", format: "json", generator: "search",
+          gsrsearch: query, gsrnamespace: "6", gsrlimit: "20",
+          prop: "imageinfo", iiprop: "url|extmetadata", iiurlwidth: "1600",
+        }).toString();
+        const searchResponse = await fetch(searchUrl, {
+          headers: { "User-Agent": "DawahComStoryImageBot/1.0 (licensed image retrieval)" },
+        });
+        if (!searchResponse.ok) continue;
+        const payload = await searchResponse.json();
+        const pages = Object.values(payload?.query?.pages ?? {}) as Array<Record<string, unknown>>;
+        for (const page of pages) {
+          const info = (page.imageinfo as Array<Record<string, unknown>> | undefined)?.[0];
+          if (!info) continue;
+          const meta = (info.extmetadata ?? {}) as Record<string, unknown>;
+          const license = cleanHtml((meta.LicenseShortName as Record<string, unknown> | undefined)?.value);
+          const licenseUrl = cleanHtml((meta.LicenseUrl as Record<string, unknown> | undefined)?.value);
+          if (!allowedLicense(license) || !licenseUrl) continue;
+          const imageUrl = String(info.thumburl ?? info.url ?? "");
+          const sourceUrl = String(info.descriptionurl ?? "");
+          if (!/^https:\/\//i.test(imageUrl) || !/^https:\/\//i.test(sourceUrl)) continue;
+          const artist = cleanHtml((meta.Artist as Record<string, unknown> | undefined)?.value);
+          const credit = cleanHtml((meta.Credit as Record<string, unknown> | undefined)?.value);
+          const attribution = [artist, credit, license, licenseUrl].filter(Boolean).join(" · ");
+          if (!attribution) continue;
+          chosen = { imageUrl, sourceUrl, license, licenseUrl, attribution };
+          break;
+        }
+        if (chosen) break;
       }
-      if (!chosen) throw new Error("no_reusable_commons_image_with_verified_license");
+
+      // Openverse is the licensed-photo fallback when Commons has no usable result.
+      if (!chosen) {
+        for (const query of queryVariants) {
+          const openverseUrl = new URL("https://api.openverse.org/v1/images/");
+          openverseUrl.search = new URLSearchParams({
+            q: query,
+            license: "cc0,by,by-sa,pdm",
+            license_type: "commercial",
+            category: "photograph",
+            page_size: "20",
+            extension: "jpg,jpeg,png,webp",
+          }).toString();
+          const response = await fetch(openverseUrl, {
+            headers: { "User-Agent": "DawahComStoryImageBot/1.0 (open-license photo search)" },
+          });
+          if (!response.ok) continue;
+          const payload = await response.json();
+          for (const item of (payload?.results ?? []) as Array<Record<string, unknown>>) {
+            const license = String(item.license ?? "").toLowerCase();
+            if (!["cc0", "by", "by-sa", "pdm"].includes(license)) continue;
+            const title = cleanHtml(item.title);
+            const tags = Array.isArray(item.tags)
+              ? (item.tags as Array<Record<string, unknown>>).map((tag) => cleanHtml(tag.name)).join(" ")
+              : "";
+            const metadataText = (title + " " + tags).toLowerCase();
+            if (/ai[- ]generated|midjourney|stable diffusion|dall[ -]?e|synthetic image/.test(metadataText)) continue;
+            const imageUrl = String(item.url ?? "");
+            const sourceUrl = String(item.foreign_landing_url ?? item.detail_url ?? "");
+            const licenseUrl = String(item.license_url ?? "");
+            if (!/^https:\/\//i.test(imageUrl) || !/^https:\/\//i.test(sourceUrl) || !/^https:\/\//i.test(licenseUrl)) continue;
+            const version = String(item.license_version ?? "").trim();
+            const licenseLabel = license === "cc0" ? "CC0" :
+              license === "pdm" ? "Public Domain Mark" :
+              license === "by-sa" ? "CC BY-SA" + (version ? " " + version : "") :
+              "CC BY" + (version ? " " + version : "");
+            const creator = cleanHtml(item.creator);
+            const attribution = cleanHtml(item.attribution) ||
+              [title, creator, licenseLabel, licenseUrl].filter(Boolean).join(" · ");
+            if (!attribution) continue;
+            chosen = { imageUrl, sourceUrl, license: licenseLabel, licenseUrl, attribution };
+            break;
+          }
+          if (chosen) break;
+        }
+      }
+
+      if (!chosen) throw new Error("no_reusable_wikimedia_or_openverse_photo_with_verified_license");
 
       const imageResponse = await fetch(chosen.imageUrl, {
         headers: { "User-Agent": "DawahComStoryImageBot/1.0 (licensed image retrieval)" },
