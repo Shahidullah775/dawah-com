@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="কোরআন ও নির্ভরযোগ্য ইসলামী সূত্রভিত্তিক শিক্ষণীয় গল্পের সংগ্রহ">
+<title>ইসলামিক গল্প | Dawah.com</title>
+<link rel="stylesheet" href="/assets/site.css">
+<style>
+.story-tools{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 24px}.story-tools input{flex:1;min-width:220px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;font:inherit}
+.story-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:18px}
+.story-card{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 5px 20px #193e3010}
+.story-card img{width:100%;aspect-ratio:4/5;object-fit:cover;display:block;background:#e9eee9}
+.story-body{padding:16px}.story-no{font-size:12px;color:var(--muted);letter-spacing:.04em}.story-body h3{margin:6px 0 10px;color:var(--deep);font-size:20px}.story-text{white-space:pre-line;line-height:1.9;color:var(--ink);font-size:15px}.story-lesson{margin-top:12px;padding:12px;border-radius:10px;background:#f0f5f0;line-height:1.8}.story-source{margin-top:12px;font-size:13px;color:var(--muted);line-height:1.7}.story-source a{overflow-wrap:anywhere;color:var(--deep)}.story-empty{padding:24px;text-align:center;background:#f5f7f5;border-radius:12px;color:var(--muted)}
+</style>
+</head>
+<body data-page="stories">
+<header class="top"><a class="brand" href="/">Dawah.com</a><nav class="nav">
+<a href="/">হোম</a><a href="/quran.html">কোরআন</a><a href="/hadith.html">হাদিস</a><a href="/stories.html" aria-current="page">ইসলামিক গল্প</a><a href="/archive.html">আর্কাইভ</a><a href="/cards.html">ফটো কার্ড</a><a href="/admin.html">অ্যাডমিন</a>
+</nav></header>
+<main class="wrap">
+<div class="section-head"><div><span class="eyebrow">ISLAMIC STORIES</span><h1>ইসলামিক গল্প</h1><p class="muted">কোরআন ও নির্ভরযোগ্য ইসলামী সূত্রে বর্ণিত শিক্ষণীয় ঘটনা—পড়ুন, ভাবুন, জীবনে প্রয়োগ করুন।</p></div></div>
+<div class="story-tools"><input id="storySearch" type="search" placeholder="গল্পের নাম বা লেখার মধ্যে খুঁজুন"></div>
+<div id="storyList" class="story-list"><div class="story-empty">গল্পগুলো লোড হচ্ছে…</div></div>
+</main>
+<footer class="footer"><div class="footer-inner"><b>Dawah.com</b><div><a href="/quran.html">কোরআন পাঠ</a> · <a href="/hadith.html">হাদিস পাঠ</a> · <a href="/cards.html">ফটো কার্ড</a> · <a href="/sources.html">উৎস ও লাইসেন্স</a></div></div></footer>
+<script>
+(function(){
+const root=document.getElementById("storyList"), search=document.getElementById("storySearch"); let all=[];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function render(){
+ const q=search.value.trim().toLocaleLowerCase("bn");
+ const rows=all.filter(x=>!q||[x.title_bn,x.story_text_bn,x.lesson_bn,x.source_reference].join(" ").toLocaleLowerCase("bn").includes(q));
+ if(!rows.length){root.innerHTML='<div class="story-empty">এই অনুসন্ধানে কোনো গল্প পাওয়া যায়নি।</div>';return;}
+ root.innerHTML=rows.map(x=>'<article class="story-card">'+(x.card_ready&&x.card_image_url?'<img loading="lazy" src="'+esc(x.card_image_url)+'" alt="'+esc(x.title_bn)+'">':'')+'<div class="story-body"><div class="story-no">গল্প '+esc(x.story_no)+'</div><h3>'+esc(x.title_bn)+'</h3><div class="story-text">'+esc(x.story_text_bn)+'</div>'+(x.lesson_bn?'<div class="story-lesson"><b>শিক্ষণীয় দিক</b><br>'+esc(x.lesson_bn)+'</div>':'')+'<div class="story-source"><b>সূত্র:</b> '+esc(x.source_name||"")+' · '+esc(x.source_reference||"")+(x.source_url?' · <a href="'+esc(x.source_url)+'" target="_blank" rel="noopener">সূত্র দেখুন</a>':'')+'</div></div></article>').join("");
+}
+fetch("https://hcanzohgtnzhchjnwfdw.supabase.co/functions/v1/dawah-public-stories").then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}).then(d=>{all=d.stories||[];render()}).catch(()=>{root.innerHTML='<div class="story-empty">গল্প লোড করা যায়নি। কিছুক্ষণ পর আবার চেষ্টা করুন।</div>'});
+search.addEventListener("input",render);
+})();
+</script>
+</body></html>
