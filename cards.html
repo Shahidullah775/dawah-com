@@ -19,13 +19,13 @@
 (function(){
 const grid=document.getElementById("grid"), storyGrid=document.getElementById("storyGrid");
 function empty(el,t){el.innerHTML="";const d=document.createElement("div");d.className="empty";d.textContent=t;el.appendChild(d);}
-function addCard(root,imgUrl,title,subtitle,link){
+function addCard(root,imgUrl,title,subtitle,link,credit){
  const f=document.createElement("figure");f.className="pc";
  const a=document.createElement("a");a.href=imgUrl;a.target="_blank";a.rel="noopener";
  const im=document.createElement("img");im.loading="lazy";im.src=imgUrl;im.alt=title||"Dawah.com photo card";a.appendChild(im);f.appendChild(a);
  const b=document.createElement("figcaption");b.className="pc-b";
  const l=document.createElement("a");l.href=link;l.textContent=title||"ফটো কার্ড";b.appendChild(l);
- if(subtitle){const sm=document.createElement("small");sm.textContent=subtitle;b.appendChild(sm);}
+ if(subtitle){const sm=document.createElement("small");sm.textContent=subtitle;b.appendChild(sm);} if(credit){const cr=document.createElement("small");cr.textContent="ছবির কৃতিত্ব: "+credit;b.appendChild(cr);}
  f.appendChild(b);root.appendChild(f);
 }
 Promise.all([
@@ -33,7 +33,7 @@ Promise.all([
  fetch("https://hcanzohgtnzhchjnwfdw.supabase.co/functions/v1/dawah-public-stories").then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json()})
 ]).then(([q,st])=>{
  const stories=(st.stories||[]).filter(x=>x.card_ready&&x.card_image_url);
- if(stories.length){storyGrid.innerHTML="";stories.forEach(x=>addCard(storyGrid,x.card_image_url,x.title_bn,"গল্প "+x.story_no,"/stories.html"));}
+ if(stories.length){storyGrid.innerHTML="";stories.forEach(x=>addCard(storyGrid,x.card_image_url,x.title_bn,"গল্প "+x.story_no,"/stories.html",[x.card_image_attribution,x.card_image_license].filter(Boolean).join(" · ")));}
  else empty(storyGrid,"এখনো কোনো গল্পের ফটো কার্ড প্রকাশিত হয়নি।");
  const cards=q.cards||[];
  if(cards.length){grid.innerHTML="";cards.forEach(c=>addCard(grid,c.image_url,c.reference_text,c.source_name,c.content_type==="hadith"?"/hadith.html":"/quran.html"));}
