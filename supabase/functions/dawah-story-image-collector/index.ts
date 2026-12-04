@@ -144,6 +144,8 @@ Deno.serve(async (req: Request) => {
       update.publish_status = "not_scheduled";
       update.publish_error = note || "Visual review rejected this story card";
       update.card_status = "failed";
+      update.card_attempt_count = 0;
+      update.card_next_retry_at = new Date().toISOString();
       update.card_image_path = null;
       update.card_image_source_url = null;
       update.card_image_license = null;
@@ -170,10 +172,12 @@ Deno.serve(async (req: Request) => {
 
   const { data: stories, error: listError } = await supabase
     .from("dawah_story_library")
-    .select("id,story_no,title_bn,image_search_query,image_mood")
+    .select("id,story_no,title_bn,image_search_query,image_mood,card_attempt_count")
     .eq("review_status", "approved")
     .eq("source_verified", true)
     .in("card_status", ["not_started", "failed"])
+    .lt("card_attempt_count", 5)
+    .lte("card_next_retry_at", new Date().toISOString())
     .is("card_image_path", null)
     .not("image_search_query", "is", null)
     .order("story_no", { ascending: true })
@@ -354,6 +358,8 @@ Deno.serve(async (req: Request) => {
           card_image_attribution: chosen.attribution,
           card_image_sha256: digest,
           card_status: "queued",
+          card_attempt_count: Number(story.card_attempt_count ?? 0) + 1,
+          card_next_retry_at: null,
           card_generated_at: new Date().toISOString(),
           publish_error: null,
           updated_at: new Date().toISOString(),
@@ -366,8 +372,16 @@ Deno.serve(async (req: Request) => {
       results.push({ story_no: story.story_no, status: "image_licensed_and_stored", license: chosen.license, sha256: digest });
     } catch (error) {
       const detail = String(error).slice(0, 500);
+      const attemptCount = Number(story.card_attempt_count ?? 0) + 1;
+      const backoffMinutes = [15, 30, 60, 180, 360][Math.min(attemptCount - 1, 4)];
       await supabase.from("dawah_story_library")
-        .update({ card_status: "failed", publish_error: detail, updated_at: new Date().toISOString() })
+        .update({
+          card_status: "failed",
+          card_attempt_count: attemptCount,
+          card_next_retry_at: attemptCount >= 5 ? null : new Date(Date.now() + backoffMinutes * 60_000).toISOString(),
+          publish_error: detail,
+          updated_at: new Date().toISOString(),
+        })
         .eq("id", story.id);
       results.push({ story_no: story.story_no, status: "failed", detail });
     }
