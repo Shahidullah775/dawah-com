@@ -1,0 +1,35 @@
+name: Auto story photo cards
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/render-story-cards.mjs"
+      - ".github/workflows/auto-story-cards.yml"
+  schedule:
+    - cron: "43 * * * *"
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: auto-story-photo-cards
+  cancel-in-progress: false
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check renderer syntax
+        run: node --check tools/render-story-cards.mjs
+      - name: Install renderer
+        run: npm install --no-save playwright@1.49.1 && npx playwright install --with-deps chromium
+      - name: Smoke test Bengali story-card rendering
+        run: node tools/render-story-cards.mjs --smoke
+      - name: Render and commit approved story photo cards
+        run: node tools/render-story-cards.mjs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          DAWAH_CARD_AUTO_SECRET: ${{ secrets.DAWAH_CARD_AUTO_SECRET }}
