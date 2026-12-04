@@ -56,7 +56,6 @@ Deno.serve(async (req: Request) => {
             publish_status: "needs_reconciliation",
             publish_error: "Story claim expired without a confirmed Facebook result; manual reconciliation required",
             story_publish_claim_token: null,
-            story_publish_claimed_at: null,
             updated_at: now,
           })
           .eq("publish_status", "claimed")
@@ -115,6 +114,19 @@ Deno.serve(async (req: Request) => {
       if (error) throw error;
       return json(data ?? { status: "empty" });
     }
+    if (op === "finish_comment") {
+      const jobId = String(body.job_id ?? "");
+      const commentId = String(body.facebook_comment_id ?? "");
+      const errorMessage = body.error_message == null ? null : String(body.error_message).slice(0, 1000);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(jobId)) {
+        return json({ error: "valid_job_id_required" }, 400);
+      }
+      const { data, error } = await supabase.rpc("dawah_worker_finish_comment_job", {
+        p_job_id: jobId, p_comment_id: commentId || null, p_error: errorMessage,
+      });
+      if (error) throw error;
+      return json({ success: data === true });
+    }
 
     const queueId = String(body.queue_id ?? "");
     const claimToken = String(body.claim_token ?? "");
@@ -141,7 +153,6 @@ Deno.serve(async (req: Request) => {
             facebook_post_id: postId,
             published_at: now,
             story_publish_claim_token: null,
-            story_publish_claimed_at: null,
             publish_error: null,
             updated_at: now,
           })
