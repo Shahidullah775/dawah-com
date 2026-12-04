@@ -15,10 +15,6 @@ function safeEqual(a: string, b: string) {
   return d === 0;
 }
 
-// Display-only cleanup (database untouched): drop footnote markers like [১] and a leading verse number.
-function cleanBengaliForDisplay(s: string) {
-  return s.replace(/\s*\[[০-৯0-9]+\]/g, "").replace(/^\s*[০-৯0-9]+[.।]\s+/, "").replace(/\s+/g, " ").trim();
-}
 function formatReference(s: string) {
   const bn = "০১২৩৪৫৬৭৮৯";
   return s.trim().replace(/[0-9]/g, (d) => bn[Number(d)]).replace(/\s*[,،]\s*(?=আয়াত)/, " · ").replace(/\s+/g, " ");
@@ -56,15 +52,17 @@ Deno.serve(async (req: Request) => {
   });
   if (markError || marked !== true) return out({ has_card: false, error: "card_claim_not_current" }, 409);
 
-  const bengali = cleanBengaliForDisplay(String(data.bengali ?? ""));
+  // Primary translation remains verbatim in the approved image. Do not strip footnote markers,
+  // normalize spelling or compare this translation against a second publisher's wording.
   const reference = formatReference(String(data.reference ?? ""));
-  const caption = bengali && reference
-    ? bengali + "\n\n" + reference + "\n\nবাংলা অনুবাদ: QuranEnc — ড. আবূ বকর মুহাম্মদ যাকারিয়া (সংস্করণ ১.১.১)।"
-    : "";
+  const narrative = String(data.card_text ?? "").trim();
+  const translationCredit = String(data.translation_source ?? "").trim();
+  const caption = [narrative, reference, translationCredit ? "প্রাথমিক অনুবাদের উৎস: " + translationCredit : ""]
+    .filter(Boolean).join("\n\n");
 
   return out({
     has_card: true, caption, card_id: data.card_id, size_key: data.size_key,
     image_url: signed.signedUrl, expires_in: 3600,
-    footnote_markers_removed: true, arabic_in_caption: false,
+    translation_preserved_verbatim: true, footnote_markers_preserved: true, arabic_in_caption: false,
   });
 });
