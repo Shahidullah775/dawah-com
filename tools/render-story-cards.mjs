@@ -133,7 +133,7 @@ if (SMOKE) {
   process.exit(0);
 }
 
-const { items = [] } = await call({ action: "story_pending", limit: Number(process.env.LIMIT || 3) });
+const { items = [] } = await call({ action: "story_pending", limit: Number(process.env.LIMIT || 5) });
 console.log("approved stories waiting for photo cards: " + items.length);
 if (!items.length) process.exit(0);
 
