@@ -1,5 +1,6 @@
 // Render approved Dawah.com story photo cards from licensed Wikimedia Commons photos.
 // Never generates imagery: it only composites the already-vetted external photo with Bengali story text.
+// Rendering does not approve or schedule a post; human visual review remains mandatory.
 import { chromium } from "playwright";
 import { createHash } from "node:crypto";
 
