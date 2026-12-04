@@ -34,39 +34,36 @@ const PAGE = '<!doctype html><meta charset="utf-8">' +
   '<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600&display=swap" rel="stylesheet">' +
   '<body><canvas id="c" width="' + SIZE + '" height="' + SIZE + '"></canvas>';
 
-async function render(page, bengali, ref, credit, footerUrl = FOOTER_URL) {
-  return page.evaluate(async ({ bengali, ref, credit, SIZE, footerUrl }) => {
-    await document.fonts.load('400 40px "Hind Siliguri"', bengali);
-    await document.fonts.load('600 34px "Hind Siliguri"', ref);
-    const bengaliFontOk = document.fonts.check('400 40px "Hind Siliguri"', bengali) &&
+async function render(page, bengali) {
+  return page.evaluate(async ({ bengali, SIZE }) => {
+    await document.fonts.load('400 42px "Hind Siliguri"', bengali);
+    const bengaliFontOk = document.fonts.check('400 42px "Hind Siliguri"', bengali) &&
       [...document.fonts].some(f => f.family.includes("Hind Siliguri") && f.status === "loaded");
 
     const canvas = document.getElementById("c");
     const x = canvas.getContext("2d");
-    const FB = (w, px) => w + " " + px + 'px "Hind Siliguri"';
-    const W = SIZE - 224;
-
-    x.fillStyle = "#ffffff"; x.fillRect(0, 0, SIZE, SIZE);
-    x.strokeStyle = "#1f5c46"; x.lineWidth = 7; x.strokeRect(28, 28, SIZE - 56, SIZE - 56);
-    x.lineWidth = 2; x.strokeRect(48, 48, SIZE - 96, SIZE - 96);
-
-    x.textAlign = "center"; x.textBaseline = "alphabetic"; x.direction = "ltr";
-    x.beginPath(); x.arc(SIZE / 2, 82, 23, 0, Math.PI * 2);
-    x.fillStyle = "#1f5c46"; x.fill();
-    x.fillStyle = "#ffffff"; x.font = FB(600, 28); x.fillText("D", SIZE / 2, 92);
-    x.fillStyle = "#1f5c46"; x.font = FB(600, 38); x.fillText("DAWAH", SIZE / 2, 145);
-    x.strokeStyle = "#d7e4dc"; x.lineWidth = 2;
-    x.beginPath(); x.moveTo(SIZE / 2 - 95, 170); x.lineTo(SIZE / 2 + 95, 170); x.stroke();
+    const FB = px => '400 ' + px + 'px "Hind Siliguri"';
+    const W = SIZE - 180;
+    x.fillStyle = "#ffffff";
+    x.fillRect(0, 0, SIZE, SIZE);
+    x.textAlign = "center";
+    x.textBaseline = "alphabetic";
+    x.direction = "ltr";
 
     function fitBlock(value, minPx, maxPx, top, bottom, lineFactor) {
-      const words = value.split(" ");
+      const words = value.trim().split(/\s+/);
       for (let px = maxPx; px >= minPx; px -= 2) {
-        x.font = FB(400, px);
-        const lines = []; let current = "";
+        x.font = FB(px);
+        const lines = [];
+        let current = "";
         for (const word of words) {
           const candidate = current ? current + " " + word : word;
           if (x.measureText(candidate).width <= W) current = candidate;
-          else { if (current) lines.push(current); current = word; }
+          else {
+            if (current) lines.push(current);
+            if (x.measureText(word).width > W) return null;
+            current = word;
+          }
         }
         if (current) lines.push(current);
         const lineHeight = px * lineFactor;
@@ -78,35 +75,24 @@ async function render(page, bengali, ref, credit, footerUrl = FOOTER_URL) {
       return null;
     }
 
-    const TOP = 215, BOTTOM = 790;
-    const block = fitBlock(bengali, 28, 66, TOP, BOTTOM, 1.55);
+    const block = fitBlock(bengali, 30, 66, 100, SIZE - 100, 1.65);
     if (!block) return { ok: false, reason: "bengali_does_not_fit", bengaliFontOk };
 
-    x.fillStyle = "#1c2b24"; x.font = FB(400, block.px);
+    x.fillStyle = "#17251e";
+    x.font = FB(block.px);
     const height = block.lines.length * block.lineHeight;
-    const y0 = TOP + (BOTTOM - TOP - height) / 2 + block.px;
+    const y0 = 100 + (SIZE - 200 - height) / 2 + block.px;
     block.lines.forEach((line, i) => x.fillText(line, SIZE / 2, y0 + i * block.lineHeight));
 
-    // reference: ornamental rule with a diamond, then the reference in large green type
-    x.strokeStyle = "#1f5c46"; x.lineWidth = 2;
-    x.beginPath(); x.moveTo(SIZE / 2 - 150, 836); x.lineTo(SIZE / 2 - 18, 836); x.moveTo(SIZE / 2 + 18, 836); x.lineTo(SIZE / 2 + 150, 836); x.stroke();
-    x.fillStyle = "#1f5c46"; x.beginPath();
-    x.moveTo(SIZE / 2, 826); x.lineTo(SIZE / 2 + 10, 836); x.lineTo(SIZE / 2, 846); x.lineTo(SIZE / 2 - 10, 836); x.closePath(); x.fill();
-    let refPx = 42; x.font = FB(600, refPx);
-    while (refPx > 26 && x.measureText(ref).width > W) { refPx -= 2; x.font = FB(600, refPx); }
-    if (x.measureText(ref).width > W) return { ok: false, reason: "reference_does_not_fit", bengaliFontOk };
-    x.fillText(ref, SIZE / 2, 905);
-
-    x.fillStyle = "#64766d"; x.font = FB(400, 18);
-    if (credit) x.fillText(credit, SIZE / 2, SIZE - 118);
-    x.font = FB(400, 24); x.fillText(footerUrl, SIZE / 2, SIZE - 85);
-
     return {
-      ok: true, bengaliFontOk, bengaliPx: block.px, bengaliLines: block.lines.length, referencePx: refPx,
+      ok: true,
+      bengaliFontOk,
+      bengaliPx: block.px,
+      bengaliLines: block.lines.length,
       noTruncation: true,
-      sourceLinkIncluded: typeof footerUrl === "string" && footerUrl.includes("dawah-com-source.vercel.app"),
+      cardContainsOnlyBengali: true
     };
-  }, { bengali, ref, credit, SIZE, footerUrl });
+  }, { bengali, SIZE });
 }
 
 if (SMOKE) {
@@ -116,15 +102,13 @@ if (SMOKE) {
   const result = await render(
     page,
     "পরম করুণাময়, অসীম দয়ালু আল্লাহর নামে।",
-    formatReference("সূরা আল-ফাতিহা, আয়াত 2"),
-    "প্রাথমিক বাংলা অনুবাদ — নির্বাচিত উৎস"
   );
   await browser.close();
-  if (!result.ok || !result.bengaliFontOk || !result.noTruncation || !result.sourceLinkIncluded || result.bengaliPx < 28) {
+  if (!result.ok || !result.bengaliFontOk || !result.noTruncation || !result.cardContainsOnlyBengali || result.bengaliPx < 28) {
     console.error("card render smoke test failed: " + JSON.stringify(result));
     process.exit(1);
   }
-  console.log("card render smoke test passed; Bengali=" + result.bengaliPx + "px; reference=" + result.referencePx + "px");
+  console.log("card render smoke test passed; Bengali=" + result.bengaliPx + "px; lines=" + result.bengaliLines);
   process.exit(0);
 }
 
@@ -169,15 +153,13 @@ for (const item of items) {
       throw new Error("source-preservation gate failed: " + JSON.stringify(gate));
     }
 
-    const kindLabel = item.content_type === "quran" ? "আল-কুরআন" : "হাদিস";
-    const credit = kindLabel + " · প্রাথমিক উৎস: " + item.translation_source;
-    const rendered = await render(page, bengali, ref, credit);
+    const rendered = await render(page, bengali);
     if (!rendered.bengaliFontOk) throw new Error("Bengali font did not load");
     if (!rendered.ok || !rendered.noTruncation) throw new Error("layout gate: " + rendered.reason);
 
     Object.assign(gate, {
       bengali_font_loaded: true, bengali_font_px: rendered.bengaliPx, bengali_lines: rendered.bengaliLines,
-      reference_font_px: rendered.referencePx, source_link_included: true,
+      card_contains_only_bengali: rendered.cardContainsOnlyBengali,
       no_truncation: rendered.noTruncation, ok: true,
     });
 

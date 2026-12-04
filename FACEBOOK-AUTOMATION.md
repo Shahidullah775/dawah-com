@@ -1,3 +1,45 @@
+> ## Latest production audit — 2026-12-04 (supersedes stale status below)
+>
+> **Live state:** Vercel `dawah-com-source` production deployment is READY on main commit `693993fd2635560a0a3ee52fa908b6c4200b68c7`; production alias `https://dawah-com-source.vercel.app/` is attached and verified. Supabase project `hcanzohgtnzhchjnwfdw` is ACTIVE_HEALTHY. GitHub main JavaScript CI and Auto photo cards workflow passed.
+>
+> **Automation is ON for rights-cleared, approved queue items.** `private.dawah_settings.automation_enabled=true`, `publishing_mode=approval`, timezone `Asia/Dhaka`. Scheduled Publisher and Comment Queue Dispatcher Make scenarios are active and the Facebook connection is healthy. Six publisher cron slots remain configured. The comment dispatcher cron is active.
+>
+> **Queue:** 5 rows `published`; 2 `needs_reconciliation`; 2 `approved`; 6,232 `pending_approval`. Rights evidence is recorded for 6,234 QuranEnc Bengali Zakaria v1.1.1 rows and 4 HadithBD rows. Three Quran rows remain unverified: Tafhimul Al-Fatiha 4 (already published), Tafhimul Al-Kahf 18:10 (next sequence, pending), and the legacy text-only Al-Fatiha 3 post (reconciliation; actual caption/version evidence incomplete).
+>
+> **Source permissions:** QuranEnc explicitly permits verbatim republication of Bengali Zakaria v1.1.1 under its listed conditions; source, translator and version are included, and renderer tests preserve the translation/footnotes. HadithBD's official notice allows copy-paste for dawah use including Facebook, YouTube, blogs and articles; attribution is encouraged. Current HadithBD posts cite the source and preserve the translation text. The earlier claim that HadithBD requires written permission for Facebook was incorrect and is withdrawn. Official evidence URLs are recorded in the queue and public-content rows. Tafhimul Quran redistribution rights have not been verified; no new Tafhimul item will be auto-approved.
+>
+> **Scheduled readiness:** Bukhari sequence 2 and Tirmidhi sequence 2 have approved cards, valid content hashes, verified HadithBD source evidence and `automated_source_verified` queue approval. The next Tirmidhi attempt is scheduled for **18:15 BST today**; the next Bukhari attempt is **09:00 BST tomorrow**. These are scheduled attempts, not yet completed posts. The Quran stream's next item is sequence 5 (Al-Kahf 18:10, currently Tafhimul); it remains pending and will not publish. The Muslim slot has no approved queue item.
+>
+> **Hadith import remains paused:** the Quran collector is off because Quran staging is complete. The Hadith collector cron is off because its current importer stages Fawazahmed0/hadith-api Arabic/Bengali records with translator attribution unavailable and dataset-level redistribution rights not independently verified; its own code requires human review. Do not enable it for auto-publication until those rights and translation provenance are resolved.
+>
+> **Facebook post records:** 3 posts were marked `published` on 2026-12-04 (Quran sequence 4, Bukhari 1, Tirmidhi 1). A fourth post ID was created on 2026-12-04 for Quran sequence 6,237, but confirmation failed; it is quarantined as `needs_reconciliation`. The earlier sequence-3 text-only fallback also has a recorded Facebook post ID and is quarantined as `needs_reconciliation`. There are 7 distinct Facebook post IDs across 5 published rows and 2 reconciliation rows. Never retry or repost either reconciliation row.
+>
+> - Sequence 1 QuranEnc post: `1474802262379886_122096079273564645`.
+> - Sequence 2 QuranEnc post: `1474802262379886_122096354007564645`.
+> - Sequence 3 legacy text-only post (reconciliation): `1474802262379886_122096498295564645`.
+> - Sequence 4 Tafhimul Quran post: `1474802262379886_122104303767564645`.
+> - Bukhari 1 HadithBD post: `1474802262379886_122104310613564645`.
+> - Tirmidhi 1 HadithBD post: `1474802262379886_122104311057564645`.
+> - Quran sequence 6,237 post (reconciliation): `1474802262379886_122104337637564645`.
+>
+> **Comments:** 14 comment jobs are recorded as posted; 2 comment jobs for the sequence-6,237 post are held as failed; there are no pending comment jobs. The Comment Queue Dispatcher is active for future eligible posts.
+>
+> **Safeguards applied in Supabase:**
+> - `20261204082542_dawah_translation_rights_publication_gate`: blocks approval/scheduling/publication, worker claims, approved card commits and pending comments unless source rights are verified and an evidence URL is present.
+> - `20261204083008_reconcile_legacy_text_only_post`: recovered the sequence-3 Facebook ID from Make evidence without reposting.
+> - `20261204083555_auto_card_exact_next_sequence`: card generation now targets only the exact next sequence, not later items beyond a blocked sequence.
+> - `20261204083655_record_known_source_rights_evidence`: recorded official reuse-policy evidence for QuranEnc v1.1.1 and HadithBD.
+>
+> **Card automation:** GitHub Actions run `47290705374` completed successfully; credential preflight passed and it generated three private cards (Quran sequence 5, Bukhari sequence 2, Tirmidhi sequence 2). The two Hadith cards are approved and hash-valid. The Tafhimul Quran sequence-5 card remains unusable for publishing until its source rights are resolved or the translation is replaced. Auto-card pending currently returns an empty list because the exact next Quran item is blocked and the Hadith next-sequence cards already exist.
+>
+> **Remaining owner decision to reach the full six-post schedule:** may the pending Al-Kahf 18:10 item switch from Tafhimul Quran to the licensed QuranEnc Bengali Zakaria v1.1.1 translation, while keeping Tafhimul/Ibn Kathir references in the comments, or do you have redistribution permission for Tafhimul? The Muslim/Hadith pipeline also needs a source with verified dataset rights and translator attribution before it can fill that slot automatically.
+>
+> **Outstanding non-blocking security warnings:** Supabase leaked-password protection remains disabled; `pg_net` remains in the public schema. Do not move `pg_net` without a tested cron migration. The 27 RLS-enabled/no-policy INFO findings are on private/internal or backup tables and should remain closed to anon/authenticated access.
+>
+> **Preservation:** Do not edit the existing Photocard Studio, `cards.html`, Renderer UI or design system as part of this rights-gate work. Do not delete existing Facebook posts, queue rows, card assets or reconciliation records.
+
+---
+
 # Dawah Facebook Automation — Current Implementation and Launch Gate
 
 Last verified: 2026-12-03  
@@ -129,3 +171,12 @@ The owner chose fully automatic card creation and approval for Quran items (sing
 - `dawah_claim_next_content` accepts `reviewed_by IS NOT NULL OR review_method='automated_source_verified'`; every other claim check (card validation, source verification, hadith rights block, pause switch) is unchanged. Hadith remain blocked.
 - Rollback test (production DB, rolled back): patch applies; pending returns sequences 4, 5, 6; commit passes the review/source/hash/gate checks and is stopped only by the intentionally missing storage object.
 - **Not yet done:** `automation_enabled` is still `false`. The Quran slot `quran_stream` has `next_sequence=3`, but sequence 3 is `failed` (it was already posted by the old text-only fallback and must not be reposted); set `next_sequence=4` when enabling. First an owner-approved controlled test post, then enable.
+
+
+## Caption and photo-card format update (2026-12-04)
+
+- Quran and Hadith captions now share one layout: complete Arabic source text, one blank line, complete Bengali source translation, one blank line, and the reference only.
+- The photo-card renderer now draws Bengali text only. It does not draw Arabic, reference, source credit, brand mark, or website footer. It refuses to truncate Bengali text.
+- Comment publishing is out of scope for this format update and remains unchanged/paused by operator instruction.
+- Source text is kept verbatim. Footnote markers embedded in a licensed translation are not silently removed; use a separately cleared marker-free translation/source before removing them.
+- These changes are on the existing draft PR branch and are not merged or deployed to production yet.

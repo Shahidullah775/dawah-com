@@ -58,21 +58,17 @@ Deno.serve(async (req: Request) => {
   });
   if (markError || marked !== true) return out({ has_card: false, error: "card_claim_not_current" }, 409);
 
-  // Keep every approved Bengali translation verbatim. Hadith captions follow the
-  // requested order: complete Arabic narration, Bengali translation, then reference only.
+  // Quran and Hadith use the same caption layout: Arabic, blank line, Bengali, blank line, reference.
+  // Keep the approved source text verbatim; do not append source credits or commentary.
   const reference = formatReference(String(data.reference ?? ""));
   const arabic = String(data.arabic ?? "").trim();
   const bengali = String(data.bengali ?? "").trim();
-  const translationCredit = String(data.translation_source ?? "").trim();
 
-  if (!reference || !bengali || (data.content_type === "hadith" && !arabic)) {
+  if (!reference || !bengali || !arabic) {
     return out({ has_card: false, error: "caption_source_fields_missing" }, 409);
   }
 
-  const caption = data.content_type === "hadith"
-    ? [arabic, bengali, reference].join("\n\n")
-    : [bengali, reference, translationCredit ? "প্রাথমিক অনুবাদের উৎস: " + translationCredit : ""]
-        .filter(Boolean).join("\n\n");
+  const caption = [arabic, bengali, reference].join("\\n\\n");
 
   return out({
     has_card: true, caption, card_id: data.card_id, size_key: data.size_key,
