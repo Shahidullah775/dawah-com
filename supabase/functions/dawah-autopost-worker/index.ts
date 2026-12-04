@@ -50,6 +50,9 @@ Deno.serve(async (req: Request) => {
       const slotId = String(body.slot_id ?? "");
       const storyTime = storySlots[slotId];
       if (storyTime) {
+        const { data: automationEnabled, error: automationGateError } = await supabase.rpc("dawah_story_automation_enabled");
+        if (automationGateError) throw automationGateError;
+        if (automationEnabled !== true) return json({ status: "paused", reason: "automation_disabled" });
         const now = new Date().toISOString();
         await supabase.from("dawah_story_library")
           .update({
