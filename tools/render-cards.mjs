@@ -108,7 +108,7 @@ if (SMOKE) {
     console.error("card render smoke test failed: " + JSON.stringify(result));
     process.exit(1);
   }
-  console.log("card render smoke test passed; Bengali=" + result.bengaliPx + "px; reference=" + result.referencePx + "px");
+  console.log("card render smoke test passed; Bengali=" + result.bengaliPx + "px; lines=" + result.bengaliLines);
   process.exit(0);
 }
 
