@@ -211,10 +211,13 @@ Deno.serve(async (req: Request) => {
         .replace(/[;,]/g, " ")
         .replace(/\\s+/g, " ")
         .trim();
+      const words = baseQuery.split(/\\s+/).filter((word) => word.length >= 3 && !["the", "and", "for", "with", "from", "into"].includes(word.toLowerCase()));
       const queryVariants = Array.from(new Set([
         baseQuery,
-        baseQuery.split(/\\s+/).slice(0, 4).join(" "),
-        baseQuery.split(/\\s+/).slice(0, 3).join(" "),
+        words.slice(0, 4).join(" "),
+        words.slice(0, 3).join(" "),
+        words.slice(-2).join(" "),
+        ...words,
       ].filter((q) => q.length >= 3)));
 
       type PhotoCandidate = { imageUrl: string; alternateImageUrl?: string; sourceUrl: string; license: string; licenseUrl: string; attribution: string };
