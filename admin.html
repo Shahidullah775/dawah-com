@@ -137,10 +137,10 @@ window.manualConfirmItem=async(id)=>{
  const raw=prompt("Facebook-এ মূল পোস্টটি নিজে প্রকাশ করার পর পোস্টের লিংক বা ID এখানে পেস্ট করুন:");
  if(!raw)return;
  const value=raw.trim();let postId="";
- const exact=value.match(/1474802262379886_\\d{8,}/);if(exact)postId=exact[0];
+ const exact=value.match(/1474802262379886_\d{8,}/);if(exact)postId=exact[0];
  if(!postId){try{const u=new URL(value);const story=u.searchParams.get("story_fbid"),page=u.searchParams.get("id");if(story&&page==="1474802262379886")postId=page+"_"+story;}catch(e){}}
- if(!postId){const path=value.match(/(?:posts|videos|reel)\\/(\\d{8,})/);if(path)postId="1474802262379886_"+path[1];}
- if(!postId&&/^\\d{8,}$/.test(value))postId="1474802262379886_"+value;
+ if(!postId){const path=value.match(/(?:posts|videos|reel)\/(\d{8,})/);if(path)postId="1474802262379886_"+path[1];}
+ if(!postId&&/^\d{8,}$/.test(value))postId="1474802262379886_"+value;
  if(!postId){alert("Dawah.com Facebook পেজের পোস্ট ID পড়া যায়নি। পূর্ণ পোস্ট লিংক বা numeric post ID দিন।");return;}
  if(!confirm("আপনি কি এই কনটেন্টটি ইতিমধ্যে Dawah.com Facebook পেজে নিজে প্রকাশ করেছেন? নিশ্চিত করলে সোর্স-কমেন্টগুলো পাঠানোর কিউতে যাবে।"))return;
  try{const result=await callApi({action:"manual_confirm_publish",payload:{id,facebook_post_id:postId}});await refresh();message("notice","ম্যানুয়াল পোস্ট নিশ্চিত হয়েছে। "+(result.result?.queued_comments||0)+"টি সোর্স কমেন্ট কিউতে যোগ হয়েছে।");}
