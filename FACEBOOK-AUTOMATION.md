@@ -111,3 +111,12 @@ The connected production database changes were applied directly through SQL and 
 ## Domain note
 
 The Git-connected `dawah-com-source` Vercel project has `dawah-com-source.vercel.app` attached, but as of 2026-12-03 it has no production deployment alias; its deployments are previews. The separate legacy Vercel project `dawah-com` owns the current production alias `dawah-com.vercel.app`. After PR merge, verify that `dawah-com-source` receives a production deployment and that its domain aliases to it before switching the public link. `dawah.com` is not attached to either project and currently leads to a domain-parking page. Do not direct users to `dawah.com` as the live website until ownership and DNS are verified.
+
+## Bengali-only cards — owner decision 2026-12-03
+This supersedes the earlier "Arabic + Bengali on the card" layout and the "footnote markers preserved" rule.
+- **Card:** Bengali translation only (no Arabic, no Bismillah), followed by an ornamental rule and the reference, e.g. `সূরা আল-ফাতেহা · আয়াত ৩`. Footnote markers such as `[১]` and a leading verse number are removed for display; every word is kept (the database is never changed; the gate checks the word sequence is unchanged).
+- **Caption:** the same cleaned Bengali ayah, the formatted reference and the translation credit. No Arabic in the caption.
+- **Comments:** the Arabic original, source links, tafsir and the Tanzil copyright/licence notice stay in the comment jobs (Arabic is not on the card or in the caption).
+- **Code:** `tools/card-text.mjs` (clean/format helpers + tests), `tools/render-cards.mjs`, `dawah-card-for-post` (v5), migration `202612040001_auto_card_bengali_only_gate.sql` (commit gate now requires Bengali rendering evidence; human-review and Tanzil source checks are unchanged).
+- **Not verified visually:** the build sandbox has no Bengali font, so the layout has not been seen rendered. Run the `Auto photo cards` workflow once and inspect the first card before enabling anything.
+- **Blocker:** 6,233 Quran items are `pending_approval` and none has `reviewed_by` set, so `dawah_auto_card_pending` returns nothing. Human editorial review/approval of the Bengali text is still required before any card can be generated.
