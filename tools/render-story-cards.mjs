@@ -85,32 +85,33 @@ async function render(page, item, photoDataUrl) {
       if (line) lines.push(line);
       return lines;
     }
-    let fontSize = 64, lines = [];
-    while (fontSize >= 38) {
+    let fontSize = 56, lines = [];
+    while (fontSize >= 36) {
       lines = wrap(hook, `600 ${fontSize}px "Hind Siliguri"`, SIZE.width - pad * 2);
-      if (lines.length <= 4 && lines.length * fontSize * 1.48 <= 300) break;
+      if (lines.length <= 4 && lines.length * fontSize * 1.32 <= 220) break;
       fontSize -= 2;
     }
-    if (!lines.length || lines.length > 4 || fontSize < 38) return { ok: false, reason: "story_hook_does_not_fit" };
+    if (!lines.length || lines.length > 4 || fontSize < 36) return { ok: false, reason: "story_hook_does_not_fit" };
 
     ctx.font = `600 ${fontSize}px "Hind Siliguri"`;
     ctx.fillStyle = "#ffffff";
     ctx.shadowColor = "rgba(0,0,0,0.3)";
     ctx.shadowBlur = 12;
-    const lineHeight = fontSize * 1.48;
-    const startY = 1000 + ((300 - lines.length * lineHeight) / 2) + fontSize;
+    const lineHeight = fontSize * 1.32;
+    const hookAreaHeight = 220;
+    const startY = 950 + ((hookAreaHeight - lines.length * lineHeight) / 2) + fontSize;
     lines.forEach((line, index) => ctx.fillText(line, SIZE.width / 2, startY + index * lineHeight));
     ctx.shadowBlur = 0;
 
-    // Small title line above the footer; title is source-provided, never invented.
+    // A compact source-provided title sits in its own reserved band above the footer.
     ctx.fillStyle = "rgba(255,255,255,0.86)";
-    let titleSize = 24;
+    let titleSize = 22;
     ctx.font = `500 ${titleSize}px "Hind Siliguri"`;
     while (titleSize > 16 && ctx.measureText(title).width > SIZE.width - pad * 2) {
       titleSize -= 1; ctx.font = `500 ${titleSize}px "Hind Siliguri"`;
     }
     if (ctx.measureText(title).width > SIZE.width - pad * 2) return { ok: false, reason: "story_title_does_not_fit" };
-    ctx.fillText(title, SIZE.width / 2, 1250);
+    ctx.fillText(title, SIZE.width / 2, 1230);
     ctx.fillStyle = "rgba(255,255,255,0.9)";
     ctx.font = '600 22px "Hind Siliguri"';
     ctx.fillText("DAWAH.COM", SIZE.width / 2, 1292);
@@ -133,7 +134,7 @@ if (SMOKE) {
   process.exit(0);
 }
 
-const { items = [] } = await call({ action: "story_pending", limit: Number(process.env.LIMIT || 3) });
+const { items = [] } = await call({ action: "story_pending", limit: Number(process.env.LIMIT || 5) });
 console.log("approved stories waiting for photo cards: " + items.length);
 if (!items.length) process.exit(0);
 

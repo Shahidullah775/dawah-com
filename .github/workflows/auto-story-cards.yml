@@ -8,7 +8,7 @@ on:
       - "tools/render-story-cards.mjs"
       - ".github/workflows/auto-story-cards.yml"
   schedule:
-    - cron: "43 * * * *"
+    - cron: "13,43 * * * *"
   workflow_dispatch: {}
 permissions:
   contents: read
