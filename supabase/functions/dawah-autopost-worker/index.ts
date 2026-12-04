@@ -142,7 +142,7 @@ Deno.serve(async (req: Request) => {
       if (!postId) return json({ error: "facebook_post_id_required" }, 400);
 
       const { data: story, error: storyLookupError } = await supabase.from("dawah_story_library")
-        .select("id")
+        .select("id,card_image_attribution,card_image_source_url,card_image_license,source_verified")
         .eq("id", queueId)
         .eq("publish_status", "claimed")
         .eq("story_publish_claim_token", claimToken)
@@ -165,7 +165,18 @@ Deno.serve(async (req: Request) => {
           .select("id,story_no,publish_status,facebook_post_id")
           .maybeSingle();
         if (error) throw error;
-        return json({ success: !!data, story: data });
+        let attributionCommentQueued = false;
+        let attributionCommentError: string | null = null;
+        if (data && story.source_verified === true && story.card_image_source_url &&
+            story.card_image_license && story.card_image_attribution) {
+          const { data: queued, error: queueError } = await supabase.rpc("dawah_enqueue_story_attribution_comment", {
+            p_story_id: queueId,
+            p_facebook_post_id: postId,
+          });
+          attributionCommentQueued = !queueError && queued?.success === true;
+          if (queueError) attributionCommentError = String(queueError.message ?? queueError).slice(0, 300);
+        }
+        return json({ success: !!data, story: data, attribution_comment_queued: attributionCommentQueued, attribution_comment_error: attributionCommentError });
       }
 
       const { data, error } = await supabase.rpc("dawah_worker_record_post", {
