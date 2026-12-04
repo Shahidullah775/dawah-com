@@ -9,6 +9,7 @@
 ## 1. System overview
 
 - Static website hosted on Vercel; production routes checked on 2026-12-04: home, Quran, Hadith, archive, photo cards, sources/licensing and admin HTML responded successfully.
+- Only `dawah-com-source.vercel.app` is attached to the Vercel project. No custom apex domain (such as `dawah.com`) is attached; confirm domain ownership and connect it only after the receiving owner approves DNS changes.
 - Supabase project stores content, settings, story library, private queues, storage and scheduled jobs.
 - Make Scheduled Publisher scenario: `8765714` (active; Facebook connection health was `ok` during audit).
 - Make Comment Queue Dispatcher scenario: `8766765` (active; Facebook connection health was `ok` during audit).
@@ -51,7 +52,8 @@ Seven recurring story cron jobs are active. The image collector cron runs every 
 - Visual review found 24 mismatched cards. They were rejected and detached from story rows; storage objects were not deleted.
 - Search queries and exclusion terms for the 24 rejected stories were refined. The collector subsequently recovered images for four stories; those images still require card rendering and visual review.
 - The six previously approved cards remain the only cards eligible for publication until further cards pass visual review.
-- Website production deployment is READY; production site returned HTTP 200. Main page and six key routes were fetched successfully.
+- Website production deployment is READY; production site returned HTTP 200. Main page, six key routes and the CSS/JS assets were fetched successfully. The served client JS contained no `service_role` or JWT-secret pattern in the read-only scan.
+- Vercel has only the `dawah-com-source.vercel.app` project domain attached; custom domain setup remains unverified.
 - The handover notes are committed in this repository at `docs/HANDOVER.md`.
 - Make publisher and comment dispatcher are active; no incomplete execution was reported at the last check.
 
