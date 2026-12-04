@@ -2,7 +2,7 @@
 // The selected Bengali source translation is printed verbatim, including markers and punctuation.
 // Arabic matn and source links are kept in the caption/comments, not in the Bengali card text.
 import { chromium } from "playwright";
-import { prepareBengali, formatReference } from "./card-text.mjs";
+import { prepareBengali, formatReference, excerptTiers, isVerbatimExcerpt } from "./card-text.mjs";
 
 const URL_BASE = process.env.SUPABASE_URL;
 const SECRET = process.env.DAWAH_CARD_AUTO_SECRET;
@@ -34,8 +34,8 @@ const PAGE = '<!doctype html><meta charset="utf-8">' +
   '<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600&display=swap" rel="stylesheet">' +
   '<body><canvas id="c" width="' + SIZE + '" height="' + SIZE + '"></canvas>';
 
-async function render(page, bengali, ref, credit, footerUrl = FOOTER_URL) {
-  return page.evaluate(async ({ bengali, ref, credit, SIZE, footerUrl }) => {
+async function render(page, bengali, ref, credit, tiers = [], footerUrl = FOOTER_URL) {
+  return page.evaluate(async ({ bengali, ref, credit, tiers, SIZE, footerUrl }) => {
     await document.fonts.load('400 40px "Hind Siliguri"', bengali);
     await document.fonts.load('600 34px "Hind Siliguri"', ref);
     const bengaliFontOk = document.fonts.check('400 40px "Hind Siliguri"', bengali) &&
@@ -79,7 +79,20 @@ async function render(page, bengali, ref, credit, footerUrl = FOOTER_URL) {
     }
 
     const TOP = 215, BOTTOM = 790;
-    const block = fitBlock(bengali, 28, 66, TOP, BOTTOM, 1.55);
+    // Preferred: the complete text at a comfortable size. If that is impossible, show a verbatim leading
+    // excerpt (ending at a sentence/clause boundary, marked with an ellipsis) and put the full text in the caption.
+    const COMFORT_PX = 40;
+    let shown = bengali, mode = "full";
+    let block = fitBlock(bengali, COMFORT_PX, 66, TOP, BOTTOM, 1.55);
+    if (!block) {
+      outer: for (const tier of tiers) {
+        for (const cand of tier) {
+          const b2 = fitBlock(cand + " …", COMFORT_PX, 66, TOP, BOTTOM - 20, 1.55);
+          if (b2) { block = b2; shown = cand + " …"; mode = "excerpt"; break outer; }
+        }
+      }
+    }
+    if (!block) { block = fitBlock(bengali, 28, 66, TOP, BOTTOM, 1.55); mode = "full_small"; }
     if (!block) return { ok: false, reason: "bengali_does_not_fit", bengaliFontOk };
 
     x.fillStyle = "#1c2b24"; x.font = FB(400, block.px);
@@ -97,16 +110,17 @@ async function render(page, bengali, ref, credit, footerUrl = FOOTER_URL) {
     if (x.measureText(ref).width > W) return { ok: false, reason: "reference_does_not_fit", bengaliFontOk };
     x.fillText(ref, SIZE / 2, 905);
 
+    if (mode === "excerpt") { x.fillStyle = "#64766d"; x.font = FB(400, 20); x.fillText("সম্পূর্ণ পাঠ ক্যাপশনে", SIZE / 2, 818); }
     x.fillStyle = "#64766d"; x.font = FB(400, 18);
     if (credit) x.fillText(credit, SIZE / 2, SIZE - 118);
     x.font = FB(400, 24); x.fillText(footerUrl, SIZE / 2, SIZE - 85);
 
     return {
-      ok: true, bengaliFontOk, bengaliPx: block.px, bengaliLines: block.lines.length, referencePx: refPx,
+      ok: true, bengaliFontOk, mode, shown, bengaliPx: block.px, bengaliLines: block.lines.length, referencePx: refPx,
       noTruncation: true,
       sourceLinkIncluded: typeof footerUrl === "string" && footerUrl.includes("dawah-com-source.vercel.app"),
     };
-  }, { bengali, ref, credit, SIZE, footerUrl });
+  }, { bengali, ref, credit, tiers, SIZE, footerUrl });
 }
 
 if (SMOKE) {
@@ -171,14 +185,19 @@ for (const item of items) {
 
     const kindLabel = item.content_type === "quran" ? "আল-কুরআন" : "হাদিস";
     const credit = kindLabel + " · প্রাথমিক উৎস: " + item.translation_source;
-    const rendered = await render(page, bengali, ref, credit);
+    const rendered = await render(page, bengali, ref, credit, excerptTiers(bengali));
     if (!rendered.bengaliFontOk) throw new Error("Bengali font did not load");
     if (!rendered.ok || !rendered.noTruncation) throw new Error("layout gate: " + rendered.reason);
+    if (rendered.mode === "excerpt" && !isVerbatimExcerpt(bengali, rendered.shown)) {
+      throw new Error("excerpt gate: the card text is not an exact leading part of the source translation");
+    }
 
     Object.assign(gate, {
       bengali_font_loaded: true, bengali_font_px: rendered.bengaliPx, bengali_lines: rendered.bengaliLines,
       reference_font_px: rendered.referencePx, source_link_included: true,
-      no_truncation: rendered.noTruncation, ok: true,
+      no_truncation: rendered.noTruncation, card_text_mode: rendered.mode,
+      full_text_in_caption: true, excerpt_is_verbatim_prefix: rendered.mode !== "excerpt" || isVerbatimExcerpt(bengali, rendered.shown),
+      ok: true,
     });
 
     const png = Buffer.from(await page.locator("#c").screenshot({ type: "png" }));
@@ -198,7 +217,7 @@ for (const item of items) {
       jpg_path: paths.jpg, hash: item.hash, gate,
     });
     console.log("#" + item.sequence_no + ": card " + result.card_id +
-      "; automated_gate; Bengali=" + gate.bengali_font_px + "px");
+      "; automated_gate; mode=" + gate.card_text_mode + "; Bengali=" + gate.bengali_font_px + "px");
   } catch (error) {
     failed++;
     console.error("#" + item.sequence_no + ": NOT committed: " + error.message);
