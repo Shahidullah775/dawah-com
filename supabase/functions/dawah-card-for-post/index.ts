@@ -58,17 +58,27 @@ Deno.serve(async (req: Request) => {
   });
   if (markError || marked !== true) return out({ has_card: false, error: "card_claim_not_current" }, 409);
 
-  // Primary translation remains verbatim in the approved image. Do not strip footnote markers,
-  // normalize spelling or compare this translation against a second publisher's wording.
+  // Keep every approved Bengali translation verbatim. Hadith captions follow the
+  // requested order: complete Arabic narration, Bengali translation, then reference only.
   const reference = formatReference(String(data.reference ?? ""));
-  const narrative = String(data.card_text ?? "").trim();
+  const arabic = String(data.arabic ?? "").trim();
+  const bengali = String(data.bengali ?? "").trim();
   const translationCredit = String(data.translation_source ?? "").trim();
-  const caption = [narrative, reference, translationCredit ? "প্রাথমিক অনুবাদের উৎস: " + translationCredit : ""]
-    .filter(Boolean).join("\n\n");
+
+  if (!reference || !bengali || (data.content_type === "hadith" && !arabic)) {
+    return out({ has_card: false, error: "caption_source_fields_missing" }, 409);
+  }
+
+  const caption = data.content_type === "hadith"
+    ? [arabic, bengali, reference].join("\n\n")
+    : [bengali, reference, translationCredit ? "প্রাথমিক অনুবাদের উৎস: " + translationCredit : ""]
+        .filter(Boolean).join("\n\n");
 
   return out({
     has_card: true, caption, card_id: data.card_id, size_key: data.size_key,
     image_url: signed.signedUrl, expires_in: 3600,
-    translation_preserved_verbatim: true, footnote_markers_preserved: true, arabic_in_caption: false,
+    translation_preserved_verbatim: true, footnote_markers_preserved: true,
+    arabic_in_caption: data.content_type === "hadith",
+    caption_format: data.content_type === "hadith" ? "arabic_bengali_reference" : "bengali_reference_credit",
   });
 });
