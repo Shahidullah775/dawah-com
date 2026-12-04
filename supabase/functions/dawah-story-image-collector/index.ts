@@ -96,7 +96,7 @@ Deno.serve(async (req: Request) => {
         baseQuery.split(/\\s+/).slice(0, 3).join(" "),
       ].filter((q) => q.length >= 3)));
 
-      let chosen: { imageUrl: string; sourceUrl: string; license: string; licenseUrl: string; attribution: string } | null = null;
+      let chosen: { imageUrl: string; alternateImageUrl?: string; sourceUrl: string; license: string; licenseUrl: string; attribution: string } | null = null;
 
       // First try Wikimedia Commons with shorter, progressively broader queries.
       for (const query of queryVariants) {
@@ -126,7 +126,7 @@ Deno.serve(async (req: Request) => {
           const credit = cleanHtml((meta.Credit as Record<string, unknown> | undefined)?.value);
           const attribution = [artist, credit, license, licenseUrl].filter(Boolean).join(" · ");
           if (!attribution) continue;
-          chosen = { imageUrl, sourceUrl, license, licenseUrl, attribution };
+          chosen = { imageUrl, alternateImageUrl: String(info.url ?? ""), sourceUrl, license, licenseUrl, attribution };
           break;
         }
         if (chosen) break;
@@ -158,10 +158,17 @@ Deno.serve(async (req: Request) => {
               : "";
             const metadataText = (title + " " + tags).toLowerCase();
             if (/ai[- ]generated|midjourney|stable diffusion|dall[ -]?e|synthetic image/.test(metadataText)) continue;
-            const imageUrl = String(item.url ?? "");
+            const originalImageUrl = String(item.url ?? "");
+            const thumbnailUrl = String(item.thumbnail ?? "");
             const sourceUrl = String(item.foreign_landing_url ?? item.detail_url ?? "");
             const licenseUrl = String(item.license_url ?? "");
-            if (!/^https:\/\//i.test(imageUrl) || !/^https:\/\//i.test(sourceUrl) || !/^https:\/\//i.test(licenseUrl)) continue;
+            if (!/^https:\/\//i.test(originalImageUrl) || !/^https:\/\//i.test(sourceUrl) || !/^https:\/\//i.test(licenseUrl)) continue;
+            let imageUrl = originalImageUrl;
+            if (/^https:\/\//i.test(thumbnailUrl)) {
+              const proxyUrl = new URL(thumbnailUrl);
+              proxyUrl.searchParams.set("full_size", "true");
+              imageUrl = proxyUrl.toString();
+            }
             const version = String(item.license_version ?? "").trim();
             const licenseLabel = license === "cc0" ? "CC0" :
               license === "pdm" ? "Public Domain Mark" :
@@ -171,7 +178,7 @@ Deno.serve(async (req: Request) => {
             const attribution = cleanHtml(item.attribution) ||
               [title, creator, licenseLabel, licenseUrl].filter(Boolean).join(" · ");
             if (!attribution) continue;
-            chosen = { imageUrl, sourceUrl, license: licenseLabel, licenseUrl, attribution };
+            chosen = { imageUrl, alternateImageUrl: originalImageUrl, sourceUrl, license: licenseLabel, licenseUrl, attribution };
             break;
           }
           if (chosen) break;
@@ -180,9 +187,14 @@ Deno.serve(async (req: Request) => {
 
       if (!chosen) throw new Error("no_reusable_wikimedia_or_openverse_photo_with_verified_license");
 
-      const imageResponse = await fetch(chosen.imageUrl, {
-        headers: { "User-Agent": "DawahComStoryImageBot/1.0 (licensed image retrieval)" },
+      let imageResponse = await fetch(chosen.imageUrl, {
+        headers: { "User-Agent": "DawahComStoryImageBot/1.0 (licensed image retrieval)", "Accept": "image/*" },
       });
+      if (!imageResponse.ok && chosen.alternateImageUrl && chosen.alternateImageUrl !== chosen.imageUrl) {
+        imageResponse = await fetch(chosen.alternateImageUrl, {
+          headers: { "User-Agent": "DawahComStoryImageBot/1.0 (licensed image retrieval)", "Accept": "image/*" },
+        });
+      }
       if (!imageResponse.ok) throw new Error("image_download_http_" + imageResponse.status);
       const contentType = (imageResponse.headers.get("content-type") ?? "").split(";")[0].toLowerCase();
       if (!["image/jpeg", "image/png", "image/webp"].includes(contentType)) {
