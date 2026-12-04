@@ -39,9 +39,15 @@ Deno.serve(async (req: Request) => {
   const { data, error } = await admin.rpc("dawah_worker_card_for_queue", { p_queue_id: queueId });
   if (error) return out({ error: "lookup_failed" }, 502);
   if (!data || !data.png_path) return out({ has_card: false });
-  if (data.arabic_source_verified !== true || data.arabic_source_version !== "Uthmani 1.1" ||
-      data.arabic_source_sha256 !== TANZIL_SHA256 || !data.arabic_source_evidence_url) {
+  if (data.arabic_source_verified !== true || !data.arabic_source_evidence_url) {
+    return out({ has_card: false, error: "verified_arabic_source_required" }, 409);
+  }
+  if (data.content_type === "quran" &&
+      (data.arabic_source_version !== "Uthmani 1.1" || data.arabic_source_sha256 !== TANZIL_SHA256)) {
     return out({ has_card: false, error: "pinned_tanzil_source_verification_required" }, 409);
+  }
+  if (!["quran", "hadith"].includes(String(data.content_type ?? ""))) {
+    return out({ has_card: false, error: "unsupported_content_type" }, 409);
   }
 
   const { data: signed, error: signError } = await admin.storage.from("dawah-cards").createSignedUrl(data.png_path, 3600);

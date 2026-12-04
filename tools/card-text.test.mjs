@@ -2,28 +2,35 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { prepareBengali, cleanBengaliForDisplay, formatReference } from "./card-text.mjs";
 
-test("removes footnote markers but keeps every word", () => {
-  const r = prepareBengali("আমরা শুধু আপনারই ‘ইবাদাত [১] করি [২], এবং");
-  assert.equal(r.text, "আমরা শুধু আপনারই ‘ইবাদাত করি, এবং");
+test("preserves Bengali translation and footnote markers exactly", () => {
+  const source = "আমরা শুধু আপনারই ‘ইবাদাত [১] করি [২], এবং";
+  const r = prepareBengali(source);
+  assert.equal(r.text, source);
   assert.equal(r.textExact, true);
-  assert.equal(r.markersRemoved, true);
+  assert.equal(r.markersPreserved, true);
+  assert.equal(cleanBengaliForDisplay(source), source);
 });
 
-test("removes ASCII-digit markers and a leading verse number", () => {
-  assert.equal(cleanBengaliForDisplay("১. আলিফ- লাম- মিম [1],"), "আলিফ- লাম- মিম,");
+test("preserves leading source numbering and punctuation", () => {
+  const source = "১. আলিফ- লাম- মিম [1],";
+  assert.equal(cleanBengaliForDisplay(source), source);
+  assert.equal(prepareBengali(source).text, source);
 });
 
-test("collapses whitespace and line breaks", () => {
-  assert.equal(cleanBengaliForDisplay("একটি  বাক্য\nদ্বিতীয় বাক্য [৩]!"), "একটি বাক্য দ্বিতীয় বাক্য!");
+test("preserves original spacing and line breaks", () => {
+  const source = "একটি  বাক্য\nদ্বিতীয় বাক্য [৩]!";
+  assert.equal(cleanBengaliForDisplay(source), source);
 });
 
-test("flags text that still contains brackets", () => {
-  assert.equal(prepareBengali("টেক্সট [টীকা] এখানে").markersRemoved, false);
+test("preserves brackets even when they contain footnote text", () => {
+  const source = "টেক্সট [টীকা] এখানে";
+  assert.equal(prepareBengali(source).text, source);
 });
 
-test("never adds or drops words", () => {
-  const r = prepareBengali("বিচার দিনের মালিক [১]।");
-  assert.equal(r.text, "বিচার দিনের মালিক।");
+test("preserves a short Tafhimul Quran translation exactly", () => {
+  const source = "বিচার দিনের মালিক।";
+  const r = prepareBengali(source);
+  assert.equal(r.text, source);
   assert.equal(r.textExact, true);
 });
 

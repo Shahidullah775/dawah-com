@@ -1,5 +1,13 @@
 name: Auto photo cards
 on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/card-text.mjs"
+      - "tools/card-text.test.mjs"
+      - "tools/render-cards.mjs"
+      - ".github/workflows/auto-cards.yml"
+      - "supabase/migrations/**"
   schedule: [{ cron: "17 * * * *" }]
   workflow_dispatch: {}
 permissions: { contents: read }
