@@ -117,7 +117,7 @@ if (SMOKE) {
     page,
     "পরম করুণাময়, অসীম দয়ালু আল্লাহর নামে।",
     formatReference("সূরা আল-ফাতিহা, আয়াত 2"),
-    "অনুবাদ: QuranEnc"
+    "প্রাথমিক বাংলা অনুবাদ — নির্বাচিত উৎস"
   );
   await browser.close();
   if (!result.ok || !result.bengaliFontOk || !result.noTruncation || !result.sourceLinkIncluded || result.bengaliPx < 28) {
@@ -148,22 +148,30 @@ for (const item of items) {
     const b = prepareBengali(item.bengali);
     const bengali = b.text;
     const ref = formatReference(item.reference);
-    if (item.arabic_source_version !== "Uthmani 1.1" ||
-        item.arabic_source_sha256 !== "ac0724796cbbda0f4801470fbbd11d0f3c5802067bae0493466d0128b0c667af") {
+    if (item.content_type === "quran" &&
+        (item.arabic_source_version !== "Uthmani 1.1" ||
+         item.arabic_source_sha256 !== "ac0724796cbbda0f4801470fbbd11d0f3c5802067bae0493466d0128b0c667af")) {
       throw new Error("Tanzil source version or SHA-256 does not match the pinned reference");
+    }
+    if (!["quran", "hadith"].includes(item.content_type) || !item.translation_source) {
+      throw new Error("A supported content type and primary translation attribution are required");
     }
     const gate = {
       text_nonempty: bengali.length > 0,
       ref_nonempty: ref.length > 0,
       text_exact: b.textExact,
-      footnote_markers_removed: b.markersRemoved,
+      translation_preserved_verbatim: b.textExact,
+      footnote_markers_preserved: b.markersPreserved,
       arabic_on_card: false,
     };
-    if (!gate.text_nonempty || !gate.ref_nonempty || !gate.text_exact || !gate.footnote_markers_removed) {
+    if (!gate.text_nonempty || !gate.ref_nonempty || !gate.text_exact ||
+        !gate.translation_preserved_verbatim || !gate.footnote_markers_preserved) {
       throw new Error("source-preservation gate failed: " + JSON.stringify(gate));
     }
 
-    const rendered = await render(page, bengali, ref, "বাংলা অনুবাদ: QuranEnc");
+    const kindLabel = item.content_type === "quran" ? "আল-কুরআন" : "হাদিস";
+    const credit = kindLabel + " · প্রাথমিক উৎস: " + item.translation_source;
+    const rendered = await render(page, bengali, ref, credit);
     if (!rendered.bengaliFontOk) throw new Error("Bengali font did not load");
     if (!rendered.ok || !rendered.noTruncation) throw new Error("layout gate: " + rendered.reason);
 
