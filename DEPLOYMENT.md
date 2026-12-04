@@ -1,3 +1,17 @@
+> ## Latest production verification — 2026-12-04 (supersedes older status below)
+>
+> - Vercel `dawah-com-source`: production deployment READY on main commit `693993fd2635560a0a3ee52fa908b6c4200b68c7`; production alias `https://dawah-com-source.vercel.app/` is attached and verified. The legacy `dawah-com.vercel.app` remains a separate project; no domain cutover was made.
+> - GitHub main JavaScript CI: success (run `47290914960`). Auto photo cards workflow: success (run `47290705374`); its credential preflight passed and it generated three private cards. The prior 401 secret mismatch is no longer the current blocker.
+> - Supabase project `hcanzohgtnzhchjnwfdw`: ACTIVE_HEALTHY. Worker v10, admin API v22, card-for-post v9, card-auto v2 are ACTIVE.
+> - Make Scheduled Publisher and Comment Queue Dispatcher are both active; the Facebook connection is healthy. Six publisher cron slots remain configured. Quran import is complete; Quran and Hadith collector cron jobs are currently off.
+> - **Global live-publishing switch is OFF:** `automation_enabled=false`, `publishing_mode=approval`. This is a deliberate safety hold, not a deployment outage.
+> - Supabase migration `20261204082542_dawah_translation_rights_publication_gate` is applied. It blocks unverified translations from approval, worker claims, approved card commits and comment jobs unless `source_rights_verified=true` and `rights_evidence_url` is present. Auto-card pending currently returns no eligible items.
+> - Queue: 5 published, 2 needs_reconciliation, 6,234 pending_approval, 0 approved/scheduled without rights evidence. All five published records still have missing rights evidence. Two Facebook post IDs remain quarantined; never retry or repost them.
+> - The latest audit and detailed post/source reconciliation are recorded at the top of `FACEBOOK-AUTOMATION.md`. Do not enable the global switch until translation redistribution rights and editorial review are documented.
+> - Existing Photocard Studio, `cards.html`, Renderer UI and design work are preserved and were not modified by this audit.
+>
+> ---
+>
 # Dawah.com deployment status
 
 ## Live audit — 2026-12-03
