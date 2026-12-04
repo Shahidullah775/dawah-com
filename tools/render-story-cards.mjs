@@ -186,7 +186,8 @@ for (const item of items) {
       hook_lines: rendered.hookLines,
     };
     const committed = await call({ action: "story_commit", story_id: item.id, card_path: signed.path, sha256: cardHash, gate });
-    console.log("story #" + item.story_no + " photo card ready; publish status=" + committed.story?.publish_status);
+    if (committed.success !== true || committed.story?.card_status !== "ready") throw new Error("story card commit did not persist as ready: " + JSON.stringify(committed).slice(0, 300));
+    console.log("story #" + item.story_no + " photo card persisted; card_status=" + committed.story.card_status + "; publish_status=" + committed.story.publish_status);
   } catch (error) {
     failures++;
     console.error("story #" + item.story_no + " card not committed: " + String(error).slice(0, 400));
