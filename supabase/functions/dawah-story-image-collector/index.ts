@@ -65,7 +65,7 @@ Deno.serve(async (req: Request) => {
     .is("card_image_path", null)
     .not("image_search_query", "is", null)
     .order("story_no", { ascending: true })
-    .limit(2);
+    .limit(4);
 
   if (listError) return reply({ error: "story_queue_lookup_failed", detail: listError.message }, 500);
   if (!stories?.length) return reply({ success: true, status: "no_approved_story_images_waiting" });
