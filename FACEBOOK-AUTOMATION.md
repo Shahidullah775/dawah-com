@@ -26,9 +26,9 @@
 >
 > **Safeguards applied in Supabase:**
 > - `20261204082542_dawah_translation_rights_publication_gate`: blocks approval/scheduling/publication, worker claims, approved card commits and pending comments unless source rights are verified and an evidence URL is present.
-> - `20261204083300_reconcile_legacy_text_only_post`: recovered the sequence-3 Facebook ID from Make evidence without reposting.
-> - `20261204084500_auto_card_exact_next_sequence`: card generation now targets only the exact next sequence, not later items beyond a blocked sequence.
-> - `20261204085000_record_known_source_rights_evidence`: recorded official reuse-policy evidence for QuranEnc v1.1.1 and HadithBD.
+> - `20261204083008_reconcile_legacy_text_only_post`: recovered the sequence-3 Facebook ID from Make evidence without reposting.
+> - `20261204083555_auto_card_exact_next_sequence`: card generation now targets only the exact next sequence, not later items beyond a blocked sequence.
+> - `20261204083655_record_known_source_rights_evidence`: recorded official reuse-policy evidence for QuranEnc v1.1.1 and HadithBD.
 >
 > **Card automation:** GitHub Actions run `47290705374` completed successfully; credential preflight passed and it generated three private cards (Quran sequence 5, Bukhari sequence 2, Tirmidhi sequence 2). The two Hadith cards are approved and hash-valid. The Tafhimul Quran sequence-5 card remains unusable for publishing until its source rights are resolved or the translation is replaced. Auto-card pending currently returns an empty list because the exact next Quran item is blocked and the Hadith next-sequence cards already exist.
 >
