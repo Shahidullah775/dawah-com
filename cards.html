@@ -37,7 +37,7 @@ Promise.all([
  else empty(storyGrid,"এখনো কোনো গল্পের ফটো কার্ড প্রকাশিত হয়নি।");
  const cards=q.cards||[];
  if(cards.length){grid.innerHTML="";cards.forEach(c=>addCard(grid,c.image_url,c.reference_text,c.source_name,c.content_type==="hadith"?"/hadith.html":"/quran.html"));}
- else empty(grid,"এখনো কোনো কোরআন বা হাদিসের ফটো কার্ড প্রকাশিত হয়নি।");
+ else grid.closest(".cards-section").hidden=true;
 }).catch(()=>{empty(storyGrid,"গল্পের কার্ড লোড করা যায়নি।");empty(grid,"কোরআন ও হাদিসের কার্ড লোড করা যায়নি।");});
 })();
 </script></body></html>
