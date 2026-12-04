@@ -1,5 +1,6 @@
 # Scheduled renderer: GitHub cron expressions run in UTC; batch limit is capped by the Supabase Edge Function.
 # Re-run promptly when corrected story images enter the queued-card backlog.
+# This workflow only renders cards; visual approval and scheduled publishing remain separate gates.
 name: Auto story photo cards
 on:
   pull_request:
