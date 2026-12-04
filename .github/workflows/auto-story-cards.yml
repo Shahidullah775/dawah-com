@@ -1,3 +1,4 @@
+# Scheduled renderer: GitHub cron expressions run in UTC; batch limit is capped by the Supabase Edge Function.
 name: Auto story photo cards
 on:
   pull_request:
