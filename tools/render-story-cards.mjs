@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 
 const SUPABASE_URL = process.env.SUPABASE_URL?.replace(/\/$/, "");
 const SECRET = process.env.DAWAH_CARD_AUTO_SECRET;
+// Retry queued licensed story photos whenever the scheduled renderer runs.
 const API = SUPABASE_URL ? SUPABASE_URL + "/functions/v1/dawah-card-auto" : "";
 const SIZE = { width: 1080, height: 1350 };
 const SMOKE = process.argv.includes("--smoke");
