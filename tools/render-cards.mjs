@@ -1,6 +1,6 @@
-// Deterministic, no-AI Quran card renderer.
-// Bengali-only cards (owner rule 2026-12-03): the Arabic goes in a Facebook comment, never on the card.
-// Footnote markers like [১] and a leading verse number are removed for display; no word is changed or dropped.
+// Deterministic, no-AI Quran/Hadith card renderer.
+// The selected Bengali source translation is printed verbatim, including markers and punctuation.
+// Arabic matn and source links are kept in the caption/comments, not in the Bengali card text.
 import { chromium } from "playwright";
 import { prepareBengali, formatReference } from "./card-text.mjs";
 
