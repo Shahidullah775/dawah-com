@@ -30,7 +30,7 @@
 ### Stories
 - 00:00, 07:00, 11:00, 15:15, 17:30, 19:30, 22:30
 
-Seven recurring story cron jobs are active. The image collector cron runs every 10 minutes. The one-off story post for 2026-12-04 at 22:00 Asia/Dhaka is a separate Cron job (job id 18); it must be verified after its scheduled time and must not be reported as published before the Facebook post ID is recorded.
+Seven recurring story cron jobs are active. The image collector cron runs every 10 minutes, with an 8-story retry batch. The one-off story post for 2026-12-04 at 22:00 Asia/Dhaka is a separate Cron job (job id 18); it must be verified after its scheduled time and must not be reported as published before the Facebook post ID is recorded.
 
 ## 3. Safety and publishing controls
 
@@ -51,7 +51,7 @@ Seven recurring story cron jobs are active. The image collector cron runs every 
 - A 30-card renderer batch was run through GitHub Actions. Syntax, secret preflight and Bengali rendering smoke test passed; the batch job completed successfully.
 - Visual review found 24 mismatched cards. They were rejected and detached from story rows; storage objects were not deleted.
 - Search queries and exclusion terms for the 24 rejected stories were refined. The collector subsequently recovered images for four stories; those images still require card rendering and visual review.
-- Seven story cards are currently approved and scheduled; one story has been published. No pending or rejected card is scheduled.
+- Nine story cards are currently approved and scheduled; one story has been published. Twenty rejected stories are not scheduled. No pending or rejected card is scheduled.
 - Website production deployment is READY; production site returned HTTP 200. Main page, six exact `.html` routes and CSS/JS assets were fetched successfully. Do not use extensionless route aliases unless rewrites are added and tested. The served client JS contained no `service_role` or JWT-secret pattern in the read-only scan.
 - Vercel has only the `dawah-com-source.vercel.app` project domain attached; custom domain setup remains unverified.
 - The handover notes are committed in this repository at `docs/HANDOVER.md`.
