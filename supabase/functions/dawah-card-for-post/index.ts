@@ -50,11 +50,8 @@ Deno.serve(async (req: Request) => {
     }
     const { data: signed, error: signError } = await admin.storage.from("dawah-story-images").createSignedUrl(story.story_card_path, 3600);
     if (signError || !signed?.signedUrl) return out({ has_card: false, error: "story_card_sign_failed" }, 502);
-    const attribution = [
-      story.card_image_attribution ? "ছবির কৃতিত্ব: " + story.card_image_attribution : "",
-      story.card_image_source_url ? "ছবির উৎস: " + story.card_image_source_url : "",
-    ].filter(Boolean).join("\n");
-    const caption = [String(story.facebook_caption_bn).trim(), attribution].filter(Boolean).join("\n\n");
+    // Story text stays in the post caption; image credit/license/source are posted as a separate comment after publication.
+    const caption = String(story.facebook_caption_bn).trim();
     return out({
       has_card: true, story: true, story_no: story.story_no, caption,
       image_url: signed.signedUrl, expires_in: 3600,
