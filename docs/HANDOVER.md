@@ -79,6 +79,7 @@ Seven recurring story cron jobs are active. The image collector cron runs every 
 - Two comments remain failed/held because their parent Quran post needs source-rights reconciliation. Do not blind-retry.
 
 ### D. Security hardening
+- The GitHub repository is public. Read-only code search found service-role key references only as environment-variable names and no obvious `sk-`, GitHub token, AWS key or JWT literal patterns; this is not a substitute for GitHub secret-scanning/alert review or a full historical-secret audit.
 - Supabase security advisor reported leaked-password protection disabled.
 - It also reported `pg_net` installed in the `public` schema.
 - RLS-enabled/no-policy findings include private and backup tables. These may be intentionally service-role-only; review exposure and access paths before adding policies.
