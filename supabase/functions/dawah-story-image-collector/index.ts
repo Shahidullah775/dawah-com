@@ -1,0 +1,176 @@
+import { createClient } from "npm:@supabase/supabase-js@2.57.4";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "content-type, apikey, authorization, x-dawah-cron-token",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const reply = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...cors, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+  });
+
+function cleanHtml(value: unknown): string {
+  return String(value ?? "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function allowedLicense(shortName: string): boolean {
+  const value = shortName.trim().toLowerCase();
+  return value === "cc0" || value.includes("public domain") || value === "pd" ||
+    /^cc by(-sa)?\s+[0-9.]+$/.test(value);
+}
+
+function moodSuffix(mood: string | null): string {
+  if (mood === "night") return "night sky, moonlit or low-light atmosphere, natural photography";
+  if (mood === "dusk") return "dusk or golden-hour natural photography";
+  return "daylight, soft natural light, tasteful documentary photography";
+}
+
+async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return reply({ error: "method_not_allowed" }, 405);
+
+  const url = Deno.env.get("SUPABASE_URL");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !serviceKey) return reply({ error: "server_configuration_missing" }, 503);
+
+  const supabase = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const suppliedToken = req.headers.get("x-dawah-cron-token") ?? "";
+  const { data: authorized, error: authError } = await supabase.rpc("dawah_hadith_cron_authorized", {
+    p_token: suppliedToken,
+  });
+  if (authError || authorized !== true) return reply({ error: "unauthorized" }, 401);
+
+  const { data: stories, error: listError } = await supabase
+    .from("dawah_story_library")
+    .select("id,story_no,title_bn,image_search_query,image_mood")
+    .eq("review_status", "approved")
+    .eq("source_verified", true)
+    .in("card_status", ["not_started", "failed"])
+    .is("card_image_path", null)
+    .not("image_search_query", "is", null)
+    .order("story_no", { ascending: true })
+    .limit(2);
+
+  if (listError) return reply({ error: "story_queue_lookup_failed", detail: listError.message }, 500);
+  if (!stories?.length) return reply({ success: true, status: "no_approved_story_images_waiting" });
+
+  const results: Array<Record<string, unknown>> = [];
+  for (const story of stories) {
+    const { error: markError } = await supabase
+      .from("dawah_story_library")
+      .update({ card_status: "generating", updated_at: new Date().toISOString() })
+      .eq("id", story.id)
+      .eq("review_status", "approved")
+      .eq("source_verified", true);
+    if (markError) {
+      results.push({ story_no: story.story_no, status: "claim_failed" });
+      continue;
+    }
+
+    try {
+      const query = [String(story.image_search_query), moodSuffix(story.image_mood)].join(" ");
+      const searchUrl = new URL("https://commons.wikimedia.org/w/api.php");
+      searchUrl.search = new URLSearchParams({
+        action: "query",
+        format: "json",
+        generator: "search",
+        gsrsearch: query,
+        gsrnamespace: "6",
+        gsrlimit: "12",
+        prop: "imageinfo",
+        iiprop: "url|extmetadata",
+        iiurlwidth: "1600",
+      }).toString();
+
+      const searchResponse = await fetch(searchUrl, {
+        headers: { "User-Agent": "DawahComStoryImageBot/1.0 (licensed image retrieval)" },
+      });
+      if (!searchResponse.ok) throw new Error("wikimedia_search_http_" + searchResponse.status);
+      const payload = await searchResponse.json();
+      const pages = Object.values(payload?.query?.pages ?? {}) as Array<Record<string, unknown>>;
+
+      let chosen: { imageUrl: string; sourceUrl: string; license: string; licenseUrl: string; attribution: string } | null = null;
+      for (const page of pages) {
+        const info = (page.imageinfo as Array<Record<string, unknown>> | undefined)?.[0];
+        if (!info) continue;
+        const meta = (info.extmetadata ?? {}) as Record<string, unknown>;
+        const license = cleanHtml((meta.LicenseShortName as Record<string, unknown> | undefined)?.value);
+        const licenseUrl = cleanHtml((meta.LicenseUrl as Record<string, unknown> | undefined)?.value);
+        if (!allowedLicense(license) || !licenseUrl) continue;
+        const imageUrl = String(info.thumburl ?? info.url ?? "");
+        const sourceUrl = String(info.descriptionurl ?? "");
+        if (!/^https:\/\//i.test(imageUrl) || !/^https:\/\//i.test(sourceUrl)) continue;
+        const artist = cleanHtml((meta.Artist as Record<string, unknown> | undefined)?.value);
+        const credit = cleanHtml((meta.Credit as Record<string, unknown> | undefined)?.value);
+        const attribution = [artist, credit, license, licenseUrl].filter(Boolean).join(" · ");
+        if (!attribution) continue;
+        chosen = { imageUrl, sourceUrl, license, licenseUrl, attribution };
+        break;
+      }
+      if (!chosen) throw new Error("no_reusable_commons_image_with_verified_license");
+
+      const imageResponse = await fetch(chosen.imageUrl, {
+        headers: { "User-Agent": "DawahComStoryImageBot/1.0 (licensed image retrieval)" },
+      });
+      if (!imageResponse.ok) throw new Error("image_download_http_" + imageResponse.status);
+      const contentType = (imageResponse.headers.get("content-type") ?? "").split(";")[0].toLowerCase();
+      if (!["image/jpeg", "image/png", "image/webp"].includes(contentType)) {
+        throw new Error("unsupported_image_content_type");
+      }
+      const bytes = new Uint8Array(await imageResponse.arrayBuffer());
+      if (bytes.length < 12000 || bytes.length > 12 * 1024 * 1024) throw new Error("image_size_out_of_bounds");
+      const digest = await sha256Hex(bytes);
+      const ext = contentType === "image/png" ? "png" : contentType === "image/webp" ? "webp" : "jpg";
+      const path = `stories/${story.story_no}/${digest}.${ext}`;
+      const { error: uploadError } = await supabase.storage.from("dawah-story-images").upload(path, bytes, {
+        contentType,
+        upsert: true,
+        cacheControl: "31536000",
+      });
+      if (uploadError) throw new Error("storage_upload_failed: " + uploadError.message);
+
+      const { error: updateError } = await supabase
+        .from("dawah_story_library")
+        .update({
+          card_image_path: path,
+          card_image_source_url: chosen.sourceUrl,
+          card_image_license: chosen.license + " — " + chosen.licenseUrl,
+          card_image_attribution: chosen.attribution,
+          card_image_sha256: digest,
+          card_status: "queued",
+          card_generated_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", story.id)
+        .eq("review_status", "approved")
+        .eq("source_verified", true);
+      if (updateError) throw new Error("story_update_failed: " + updateError.message);
+
+      results.push({ story_no: story.story_no, status: "image_licensed_and_stored", license: chosen.license, sha256: digest });
+    } catch (error) {
+      const detail = String(error).slice(0, 500);
+      await supabase.from("dawah_story_library")
+        .update({ card_status: "failed", publish_error: detail, updated_at: new Date().toISOString() })
+        .eq("id", story.id);
+      results.push({ story_no: story.story_no, status: "failed", detail });
+    }
+  }
+
+  return reply({ success: true, processed: results.length, results });
+});
