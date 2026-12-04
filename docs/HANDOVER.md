@@ -51,8 +51,9 @@ Seven recurring story cron jobs are active. The image collector cron runs every 
 - Visual review found 24 mismatched cards. They were rejected and detached from story rows; storage objects were not deleted.
 - Search queries and exclusion terms for the 24 rejected stories were refined. The collector subsequently recovered images for four stories; those images still require card rendering and visual review.
 - The six previously approved cards remain the only cards eligible for publication until further cards pass visual review.
-- Website production deployment is READY; production site returned HTTP 200.
-- Make publisher and comment dispatcher are active with no incomplete executions at the last check.
+- Website production deployment is READY; production site returned HTTP 200. Main page and six key routes were fetched successfully.
+- The handover notes are committed in this repository at `docs/HANDOVER.md`.
+- Make publisher and comment dispatcher are active; no incomplete execution was reported at the last check.
 
 ## 5. Outstanding blockers — do not mark handover complete
 
@@ -63,11 +64,13 @@ Seven recurring story cron jobs are active. The image collector cron runs every 
 4. Complete replacement collection, render, human visual review and scheduling. Never auto-approve the whole batch.
 
 ### B. Quran/Hadith content and rights
-1. At the last audit, 6,231 Quran queue items were pending approval with rights flags set true; one pending Quran item had rights unverified.
+1. At the last audit, 6,231 Quran queue items were pending approval with rights flags set true; one pending Quran item had rights unverified. A positive rights flag is not a substitute for content-by-content approval.
 2. Two Quran items were in `needs_reconciliation`.
-3. One already-published Quran item was found with `source_rights_verified = false`; urgently review its source/licensing and decide whether correction or removal is required. Do not silently delete or edit the public post.
-4. One Quran reconciliation item (sequence 6237 / Surah Al-Kahf 18:46) has inconsistent source links/translation provenance despite a positive rights flag. Its Facebook post exists, but its publication timestamp is not recorded; do not retry its comments until the content and post record are reconciled.
-5. Keep Quran/Hadith collectors inactive until the source and rights review process is ready.
+3. One already-published Quran item is Al-Fatiha sequence 4, marked `source_rights_verified = false`, with translation source recorded as Tafhimul Quran and no rights evidence URL. Its Facebook post ID is `1474802262379886_122104303767564645`. Do not silently delete/edit it; obtain rights-holder clarification and decide on a documented correction or takedown.
+4. The Tafheemul Quran Bangla website's published terms say its text and other site content are protected and may not be reproduced, distributed or adapted without explicit permission: https://tafheemulquranbangla.com/tos/ . This is a rights warning, not proof that the website owns every edition of Tafhimul Quran; secure permission from the actual rights holder for the exact translation/edition before further reuse.
+5. One Quran reconciliation item (sequence 6237 / Surah Al-Kahf 18:46) has inconsistent source links/translation provenance despite a positive rights flag. Its Facebook post exists, but its publication timestamp is not recorded; do not retry its comments until the content and post record are reconciled.
+6. Another pending Quran item (sequence 3) has no rights evidence URL and `source_rights_verified = false`.
+7. Keep Quran/Hadith collectors inactive until the source and rights review process is ready.
 
 ### C. Comment queue
 - 16 comments were posted at the last check.
