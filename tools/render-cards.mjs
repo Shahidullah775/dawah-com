@@ -51,7 +51,7 @@ async function render(page, bengali) {
     x.direction = "ltr";
 
     function fitBlock(value, minPx, maxPx, top, bottom, lineFactor) {
-      const words = value.trim().split(/\\s+/);
+      const words = value.trim().split(/\s+/);
       for (let px = maxPx; px >= minPx; px -= 2) {
         x.font = FB(px);
         const lines = [];
