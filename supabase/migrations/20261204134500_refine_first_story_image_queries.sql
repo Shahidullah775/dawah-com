@@ -1,18 +1,35 @@
 update public.dawah_story_library
 set image_search_query = case story_no
-  when 1 then 'ancient statue'
-  when 2 then 'bonfire flames at night'
-  when 3 then 'birds in flight'
-  when 4 then 'desert landscape'
-  when 5 then 'night sky stars and moon'
-  else image_search_query
-end,
-card_visual_brief = case story_no
-  when 3 then 'নীল আকাশে চারটি পাখির প্রতীকী উড্ডয়ন; কোনো মানব অবয়ব নয়।'
-  when 4 then 'মরুভূমির নির্জন প্রাকৃতিক দৃশ্য; কোনো মানব অবয়ব নয়।'
-  else card_visual_brief
-end,
-card_status = case when story_no in (1,2,3,4,5) and card_image_path is null then 'not_started' else card_status end,
-publish_error = case when story_no in (1,2,3,4,5) and card_image_path is null then null else publish_error end,
+  when 1 then 'Assyrian relief'
+  when 2 then 'fire in daylight'
+  when 3 then 'pigeons flying sky'
+  when 4 then 'Safa Marwa hills'
+  when 5 then 'twilight stars moon'
+  when 6 then 'palace courtyard'
+  when 7 then 'wooden boat river'
+  when 8 then 'cave entrance'
+  when 9 then 'date palm orchard'
+  when 10 then 'stone wall mountain'
+  when 11 then 'date palm'
+  when 12 then 'prayer room lantern'
+  when 13 then 'deep ocean'
+  when 14 then 'wooden ark sea'
+  when 15 then 'ants macro'
+  when 16 then 'ancient palace'
+  when 17 then 'woven basket river'
+  when 18 then 'ancient Egyptian temple'
+  when 19 then 'desert ruins'
+  when 20 then 'olive tree garden'
+  when 21 then 'elephants'
+  when 22 then 'fishing nets sea'
+  when 23 then 'fire trench'
+  when 24 then 'mountain cave entrance'
+  when 25 then 'dog drinking water'
+  when 26 then 'cat by empty bowl'
+  when 27 then 'desert road twilight'
+  when 28 then 'camel cow sheep'
+  when 29 then 'ancient throne room'
+  when 30 then 'hands giving charity'
+  else image_search_query end,
 updated_at = now()
-where story_no in (1,2,3,4,5);
+where story_no between 1 and 30;
