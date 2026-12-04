@@ -171,3 +171,12 @@ The owner chose fully automatic card creation and approval for Quran items (sing
 - `dawah_claim_next_content` accepts `reviewed_by IS NOT NULL OR review_method='automated_source_verified'`; every other claim check (card validation, source verification, hadith rights block, pause switch) is unchanged. Hadith remain blocked.
 - Rollback test (production DB, rolled back): patch applies; pending returns sequences 4, 5, 6; commit passes the review/source/hash/gate checks and is stopped only by the intentionally missing storage object.
 - **Not yet done:** `automation_enabled` is still `false`. The Quran slot `quran_stream` has `next_sequence=3`, but sequence 3 is `failed` (it was already posted by the old text-only fallback and must not be reposted); set `next_sequence=4` when enabling. First an owner-approved controlled test post, then enable.
+
+
+## Caption and photo-card format update (2026-12-04)
+
+- Quran and Hadith captions now share one layout: complete Arabic source text, one blank line, complete Bengali source translation, one blank line, and the reference only.
+- The photo-card renderer now draws Bengali text only. It does not draw Arabic, reference, source credit, brand mark, or website footer. It refuses to truncate Bengali text.
+- Comment publishing is out of scope for this format update and remains unchanged/paused by operator instruction.
+- Source text is kept verbatim. Footnote markers embedded in a licensed translation are not silently removed; use a separately cleared marker-free translation/source before removing them.
+- These changes are on the existing draft PR branch and are not merged or deployed to production yet.
