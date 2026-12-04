@@ -96,9 +96,10 @@ Deno.serve(async (req: Request) => {
         baseQuery.split(/\\s+/).slice(0, 3).join(" "),
       ].filter((q) => q.length >= 3)));
 
-      let chosen: { imageUrl: string; alternateImageUrl?: string; sourceUrl: string; license: string; licenseUrl: string; attribution: string } | null = null;
+      type PhotoCandidate = { imageUrl: string; alternateImageUrl?: string; sourceUrl: string; license: string; licenseUrl: string; attribution: string };
+      const commonsCandidates: PhotoCandidate[] = [];
 
-      // First try Wikimedia Commons with shorter, progressively broader queries.
+      // Collect several reusable Commons candidates so a hotlink failure does not discard a story.
       for (const query of queryVariants) {
         const searchUrl = new URL("https://commons.wikimedia.org/w/api.php");
         searchUrl.search = new URLSearchParams({
@@ -120,20 +121,43 @@ Deno.serve(async (req: Request) => {
           const licenseUrl = cleanHtml((meta.LicenseUrl as Record<string, unknown> | undefined)?.value);
           if (!allowedLicense(license) || !licenseUrl) continue;
           const imageUrl = String(info.thumburl ?? info.url ?? "");
+          const originalImageUrl = String(info.url ?? "");
           const sourceUrl = String(info.descriptionurl ?? "");
           if (!/^https:\/\//i.test(imageUrl) || !/^https:\/\//i.test(sourceUrl)) continue;
           const artist = cleanHtml((meta.Artist as Record<string, unknown> | undefined)?.value);
           const credit = cleanHtml((meta.Credit as Record<string, unknown> | undefined)?.value);
           const attribution = [artist, credit, license, licenseUrl].filter(Boolean).join(" · ");
           if (!attribution) continue;
-          chosen = { imageUrl, alternateImageUrl: String(info.url ?? ""), sourceUrl, license, licenseUrl, attribution };
-          break;
+          commonsCandidates.push({ imageUrl, alternateImageUrl: originalImageUrl, sourceUrl, license, licenseUrl, attribution });
+          if (commonsCandidates.length >= 8) break;
         }
-        if (chosen) break;
+        if (commonsCandidates.length >= 8) break;
       }
 
-      // Openverse is the licensed-photo fallback when Commons has no usable result.
-      if (!chosen) {
+      async function tryCandidates(candidates: PhotoCandidate[]) {
+        for (const candidate of candidates) {
+          const urls = [candidate.imageUrl, candidate.alternateImageUrl]
+            .filter((value, index, all): value is string => Boolean(value) && all.indexOf(value) === index);
+          for (const imageUrl of urls) {
+            const response = await fetch(imageUrl, {
+              headers: { "User-Agent": "DawahComStoryImageBot/1.0 (licensed image retrieval)", "Accept": "image/*" },
+            });
+            if (!response.ok) continue;
+            const type = (response.headers.get("content-type") ?? "").split(";")[0].toLowerCase();
+            if (!["image/jpeg", "image/png", "image/webp"].includes(type)) continue;
+            const data = new Uint8Array(await response.arrayBuffer());
+            if (data.length < 12000 || data.length > 12 * 1024 * 1024) continue;
+            return { chosen: candidate, contentType: type, bytes: data };
+          }
+        }
+        return null;
+      }
+
+      let downloaded = await tryCandidates(commonsCandidates);
+
+      // Openverse fallback: commercial-use CC0/CC BY/CC BY-SA/Public-Domain photographs only.
+      if (!downloaded) {
+        const openverseCandidates: PhotoCandidate[] = [];
         for (const query of queryVariants) {
           const openverseUrl = new URL("https://api.openverse.org/v1/images/");
           openverseUrl.search = new URLSearchParams({
@@ -178,31 +202,16 @@ Deno.serve(async (req: Request) => {
             const attribution = cleanHtml(item.attribution) ||
               [title, creator, licenseLabel, licenseUrl].filter(Boolean).join(" · ");
             if (!attribution) continue;
-            chosen = { imageUrl, alternateImageUrl: originalImageUrl, sourceUrl, license: licenseLabel, licenseUrl, attribution };
-            break;
+            openverseCandidates.push({ imageUrl, alternateImageUrl: originalImageUrl, sourceUrl, license: licenseLabel, licenseUrl, attribution });
           }
-          if (chosen) break;
+          if (openverseCandidates.length >= 12) break;
         }
+        downloaded = await tryCandidates(openverseCandidates);
       }
 
-      if (!chosen) throw new Error("no_reusable_wikimedia_or_openverse_photo_with_verified_license");
-
-      let imageResponse = await fetch(chosen.imageUrl, {
-        headers: { "User-Agent": "DawahComStoryImageBot/1.0 (licensed image retrieval)", "Accept": "image/*" },
-      });
-      if (!imageResponse.ok && chosen.alternateImageUrl && chosen.alternateImageUrl !== chosen.imageUrl) {
-        imageResponse = await fetch(chosen.alternateImageUrl, {
-          headers: { "User-Agent": "DawahComStoryImageBot/1.0 (licensed image retrieval)", "Accept": "image/*" },
-        });
-      }
-      if (!imageResponse.ok) throw new Error("image_download_http_" + imageResponse.status);
-      const contentType = (imageResponse.headers.get("content-type") ?? "").split(";")[0].toLowerCase();
-      if (!["image/jpeg", "image/png", "image/webp"].includes(contentType)) {
-        throw new Error("unsupported_image_content_type");
-      }
-      const bytes = new Uint8Array(await imageResponse.arrayBuffer());
-      if (bytes.length < 12000 || bytes.length > 12 * 1024 * 1024) throw new Error("image_size_out_of_bounds");
-      const digest = await sha256Hex(bytes);
+      if (!downloaded) throw new Error("no_downloadable_wikimedia_or_openverse_photo_with_verified_license");
+      const { chosen, contentType, bytes } = downloaded;
+            const digest = await sha256Hex(bytes);
       const ext = contentType === "image/png" ? "png" : contentType === "image/webp" ? "webp" : "jpg";
       const path = `stories/${story.story_no}/${digest}.${ext}`;
       const { error: uploadError } = await supabase.storage.from("dawah-story-images").upload(path, bytes, {
