@@ -20,9 +20,9 @@ GitHub: https://github.com/Shahidullah775/dawah-com
 
 ## Launch is intentionally paused
 
-Supabase `private.dawah_settings.automation_enabled=false`; publishing mode is `approval`; timezone is `Asia/Dhaka`. Do not turn this on automatically. It is the final live-publishing switch.
+Supabase `private.dawah_settings.automation_enabled=true`; publishing mode is `approval`; timezone is `Asia/Dhaka`. The global worker switch is enabled, but approval mode still limits claims to approved queue items. Do not change the publishing mode globally as part of the story rollout.
 
-The publisher worker returns `paused` while this setting is false. A Make execution marked “success” can therefore mean only that the authenticated worker call completed; it does not mean a Facebook post was published.
+If the global automation switch is disabled, the publisher worker returns `paused`. A Make execution marked “success” can mean only that the authenticated worker call completed; it does not mean a Facebook post was published.
 
 ### Current queue and source state
 
@@ -128,4 +128,31 @@ The owner chose fully automatic card creation and approval for Quran items (sing
 - `dawah_auto_card_commit` no longer needs `reviewed_by`. After a card passes the Bengali-only rendering gate, the source/hash checks and the storage checks, the **same transaction** flips the queue row to `approved` with `review_method='automated_source_verified'` (reviewed_by stays NULL; it is never attributed to a person). An item without a valid card therefore never becomes publishable.
 - `dawah_claim_next_content` accepts `reviewed_by IS NOT NULL OR review_method='automated_source_verified'`; every other claim check (card validation, source verification, hadith rights block, pause switch) is unchanged. Hadith remain blocked.
 - Rollback test (production DB, rolled back): patch applies; pending returns sequences 4, 5, 6; commit passes the review/source/hash/gate checks and is stopped only by the intentionally missing storage object.
-- **Not yet done:** `automation_enabled` is still `false`. The Quran slot `quran_stream` has `next_sequence=3`, but sequence 3 is `failed` (it was already posted by the old text-only fallback and must not be reposted); set `next_sequence=4` when enabling. First an owner-approved controlled test post, then enable.
+- **Current state:** `automation_enabled=true`, but `publishing_mode='approval'` remains. The Quran slot `quran_stream` has `next_sequence=3`, but sequence 3 is `failed` (it was already posted by the old text-only fallback and must not be reposted); reconcile that record before advancing to sequence 4. Do not repost sequence 3.
+
+## Story photo-card automation — 2026-12-04
+
+The owner authorized the separate story pipeline. It is isolated from the six Quran/Hadith slots and the comment dispatcher.
+
+### Seven daily story slots — Asia/Dhaka
+
+| Story slot ID | Local time | Image mood |
+|---|---:|---|
+| story_0000 | 00:00 | Night |
+| story_0700 | 07:00 | Day |
+| story_1100 | 11:00 | Day |
+| story_1515 | 15:15 | Day |
+| story_1730 | 17:30 | Dusk |
+| story_1930 | 19:30 | Night |
+| story_2230 | 22:30 | Night |
+
+- Seven Supabase cron jobs send these slot IDs to the existing active Make Scheduled Publisher scenario `8765714`. The six Quran/Hadith schedule times remain unchanged.
+- The 30-story rotation is assigned sequentially across five days: four full days plus the first two slots on day five. `scheduled_at` is the authoritative UTC timestamp; `story_slot_time` preserves the local mood/time slot when a late approval needs rescheduling.
+- The Wikimedia Commons image collector runs every 10 minutes. It only considers stories already content-approved and source-verified. It accepts CC0, Public Domain, CC BY and CC BY-SA licenses, saves the source page, license, creator/credit, and SHA-256, and fails closed when a reusable license or attribution cannot be confirmed.
+- No AI-generated image is used. A real, licensed external photo is composited into a 1080×1350 (4:5) Bengali photo card with the saved story hook/title and a restrained night/day/dusk treatment. The renderer uses Hind Siliguri and blocks text overflow.
+- GitHub Actions workflow `Auto story photo cards` runs hourly. Its source and schema changes are in the merged story photo-card PR; the PR validation, Bengali renderer smoke test, and production queue poll passed.
+- The card's visual review is separate from source/content approval. A story cannot enter the Facebook queue until all four gates pass: `review_status='approved'`, `source_verified=true`, `card_status='ready'` with `story_card_path`, and `visual_review_status='approved'`.
+- The active publisher claims only a due story matching the current slot. It signs the private card URL, publishes through the existing Facebook Pages connection, records the actual Facebook post ID, and quarantines ambiguous results as `needs_reconciliation` rather than retrying blindly.
+- Story source verification, content approval and visual review are not automatically inferred from a generated card. The 30 current story records remain drafts with `source_verified=false`, `visual_review_status='pending'`, no stored photos/cards, and no published Facebook IDs. Therefore the cron and worker are active, but **no story post is currently eligible or published**.
+- The test event `story_0000` reached the active Make publisher and returned `status='empty'`; the Facebook module was not invoked. This is the expected safe result while no story is approved.
+- The separate Comment Dispatcher scenario `8766765` and its cron/retry logic were not changed.
