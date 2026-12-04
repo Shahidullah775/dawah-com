@@ -4,6 +4,9 @@ on:
     paths:
       - "supabase/functions/dawah-admin-api/**"
       - "supabase/functions/dawah-card-for-post/**"
+      - "supabase/functions/dawah-card-auto/**"
+      - "supabase/functions/dawah-story-image-collector/**"
+      - "supabase/functions/dawah-story-publish-worker/**"
       - "supabase/functions/dawah-hadith-arabic-collector/**"
       - "supabase/functions/dawah-quran-source-importer/**"
       - "supabase/functions/dawah-one-shot-card-upload/**"
@@ -39,3 +42,6 @@ jobs:
           grep -q 'op === "finish_comment"' supabase/functions/dawah-autopost-worker/index.ts
           grep -q 'p_outcome: outcome' supabase/functions/dawah-autopost-worker/index.ts
           grep -q 'dawah_worker_mark_card_url_issued' supabase/functions/dawah-card-for-post/index.ts
+          grep -q 'story_0000' supabase/functions/dawah-autopost-worker/index.ts
+          grep -q 'visual_review_status' supabase/functions/dawah-card-for-post/index.ts
+          grep -q 'story_pending' supabase/functions/dawah-card-auto/index.ts

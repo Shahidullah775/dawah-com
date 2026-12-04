@@ -1,10 +1,9 @@
-// Read-only helper for the Facebook publisher (Make). It returns a signed URL for a source-verified approved card
-// and a caption that preserves the Bengali translation verbatim.
+// Read-only helper for the Facebook publisher (Make). Supports both verified Quran/Hadith cards and approved story photo cards.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const H = { "Content-Type": "application/json", "Cache-Control": "no-store" };
-const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const TANZIL_SHA256 = "ac0724796cbbda0f4801470fbbd11d0f3c5802067bae0493466d0128b0c667af";
 const out = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: H });
 
@@ -14,7 +13,6 @@ function safeEqual(a: string, b: string) {
   for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return d === 0;
 }
-
 function formatReference(s: string) {
   const bn = "০১২৩৪৫৬৭৮৯";
   return s.trim().replace(/[0-9]/g, (d) => bn[Number(d)]).replace(/\s*[,،]\s*(?=আয়াত)/, " · ").replace(/\s+/g, " ");
@@ -36,6 +34,34 @@ Deno.serve(async (req: Request) => {
   const url = Deno.env.get("SUPABASE_URL"), key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !key) return out({ error: "server_configuration_incomplete" }, 500);
   const admin = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+
+  // Story branch: same queue_id/claim_token contract as the existing publisher.
+  const { data: story, error: storyError } = await admin.from("dawah_story_library")
+    .select("id,story_no,review_status,source_verified,visual_review_status,card_status,story_card_path,facebook_caption_bn,card_image_attribution,card_image_source_url,card_image_license")
+    .eq("id", queueId)
+    .eq("publish_status", "claimed")
+    .eq("story_publish_claim_token", claimToken)
+    .maybeSingle();
+  if (storyError) return out({ error: "story_lookup_failed" }, 502);
+  if (story) {
+    if (story.review_status !== "approved" || story.source_verified !== true ||
+        story.card_status !== "ready" || story.visual_review_status !== "approved" || !story.story_card_path || !story.facebook_caption_bn) {
+      return out({ has_card: false, error: "approved_verified_story_card_required" }, 409);
+    }
+    const { data: signed, error: signError } = await admin.storage.from("dawah-story-images").createSignedUrl(story.story_card_path, 3600);
+    if (signError || !signed?.signedUrl) return out({ has_card: false, error: "story_card_sign_failed" }, 502);
+    const attribution = [
+      story.card_image_attribution ? "ছবির কৃতিত্ব: " + story.card_image_attribution : "",
+      story.card_image_source_url ? "ছবির উৎস: " + story.card_image_source_url : "",
+    ].filter(Boolean).join("\n");
+    const caption = [String(story.facebook_caption_bn).trim(), attribution].filter(Boolean).join("\n\n");
+    return out({
+      has_card: true, story: true, story_no: story.story_no, caption,
+      image_url: signed.signedUrl, expires_in: 3600,
+      image_license: story.card_image_license,
+    });
+  }
+
   const { data, error } = await admin.rpc("dawah_worker_card_for_queue", { p_queue_id: queueId });
   if (error) return out({ error: "lookup_failed" }, 502);
   if (!data || !data.png_path) return out({ has_card: false });
@@ -58,8 +84,6 @@ Deno.serve(async (req: Request) => {
   });
   if (markError || marked !== true) return out({ has_card: false, error: "card_claim_not_current" }, 409);
 
-  // Keep every approved Bengali translation verbatim. Hadith captions follow the
-  // requested order: complete Arabic narration, Bengali translation, then reference only.
   const reference = formatReference(String(data.reference ?? ""));
   const arabic = String(data.arabic ?? "").trim();
   const bengali = String(data.bengali ?? "").trim();
