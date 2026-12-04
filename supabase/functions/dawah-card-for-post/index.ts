@@ -15,6 +15,15 @@ function safeEqual(a: string, b: string) {
   return d === 0;
 }
 
+// Display-only cleanup (database untouched): drop footnote markers like [১] and a leading verse number.
+function cleanBengaliForDisplay(s: string) {
+  return s.replace(/\s*\[[০-৯0-9]+\]/g, "").replace(/^\s*[০-৯0-9]+[.।]\s+/, "").replace(/\s+/g, " ").trim();
+}
+function formatReference(s: string) {
+  const bn = "০১২৩৪৫৬৭৮৯";
+  return s.trim().replace(/[0-9]/g, (d) => bn[Number(d)]).replace(/\s*[,،]\s*(?=আয়াত)/, " · ").replace(/\s+/g, " ");
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return out({ error: "method_not_allowed" }, 405);
   const expected = Deno.env.get("DAWAH_WORKER_SECRET") ?? "";
@@ -47,15 +56,15 @@ Deno.serve(async (req: Request) => {
   });
   if (markError || marked !== true) return out({ has_card: false, error: "card_claim_not_current" }, 409);
 
-  const bengali = String(data.bengali ?? "");
-  const reference = String(data.reference ?? "").trim();
+  const bengali = cleanBengaliForDisplay(String(data.bengali ?? ""));
+  const reference = formatReference(String(data.reference ?? ""));
   const caption = bengali && reference
-    ? bengali + "\n\n" + reference + "\n\nবাংলা অনুবাদ: QuranEnc — ড. আবূ বকর মুহাম্মদ যাকারিয়া (সংস্করণ ১.১.১)।\n\nTanzil Quran Text (Uthmani, Version 1.1). Copyright (C) 2007-2026 Tanzil Project. License: CC BY 3.0. Verbatim text only; no changes. Source: https://tanzil.net/ · Updates: https://tanzil.net/updates/"
+    ? bengali + "\n\n" + reference + "\n\nবাংলা অনুবাদ: QuranEnc — ড. আবূ বকর মুহাম্মদ যাকারিয়া (সংস্করণ ১.১.১)।"
     : "";
 
   return out({
     has_card: true, caption, card_id: data.card_id, size_key: data.size_key,
     image_url: signed.signedUrl, expires_in: 3600,
-    footnote_markers_preserved: true, leading_verse_number_preserved: true,
+    footnote_markers_removed: true, arabic_in_caption: false,
   });
 });

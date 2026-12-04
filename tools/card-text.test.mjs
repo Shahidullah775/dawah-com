@@ -1,38 +1,33 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { prepareArabic, prepareBengali } from "./card-text.mjs";
+import { prepareBengali, cleanBengaliForDisplay, formatReference } from "./card-text.mjs";
 
-test("preserves Arabic letters and diacritics", () => {
-  const source = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ";
-  const result = prepareArabic(source);
-  assert.equal(result.text, source);
-  assert.equal(result.textExact, true);
+test("removes footnote markers but keeps every word", () => {
+  const r = prepareBengali("আমরা শুধু আপনারই ‘ইবাদাত [১] করি [২], এবং");
+  assert.equal(r.text, "আমরা শুধু আপনারই ‘ইবাদাত করি, এবং");
+  assert.equal(r.textExact, true);
+  assert.equal(r.markersRemoved, true);
 });
 
-test("does not remove Quran Arabic punctuation or verse text", () => {
-  const source = "وَالضُّحَىٰ ۝١";
-  const result = prepareArabic(source);
-  assert.equal(result.text, source);
-  assert.equal(result.textExact, true);
+test("removes ASCII-digit markers and a leading verse number", () => {
+  assert.equal(cleanBengaliForDisplay("১. আলিফ- লাম- মিম [1],"), "আলিফ- লাম- মিম,");
 });
 
-test("keeps Bengali footnote markers exactly", () => {
-  const result = prepareBengali("দয়াময়, পরম দয়ালু [১] এবং [2]");
-  assert.equal(result.text, "দয়াময়, পরম দয়ালু [১] এবং [2]");
-  assert.equal(result.footnoteMarkersPreserved, true);
-  assert.equal(result.textExact, true);
+test("collapses whitespace and line breaks", () => {
+  assert.equal(cleanBengaliForDisplay("একটি  বাক্য\nদ্বিতীয় বাক্য [৩]!"), "একটি বাক্য দ্বিতীয় বাক্য!");
 });
 
-test("does not strip a leading verse number", () => {
-  const result = prepareBengali("১. আল্লাহর নামে, যিনি পরম করুণাময় [১]");
-  assert.equal(result.text, "১. আল্লাহর নামে, যিনি পরম করুণাময় [১]");
-  assert.equal(result.footnoteMarkersPreserved, true);
+test("flags text that still contains brackets", () => {
+  assert.equal(prepareBengali("টেক্সট [টীকা] এখানে").markersRemoved, false);
 });
 
-test("preserves whitespace and line breaks exactly", () => {
-  const source = "একটি  বাক্য\nদ্বিতীয় বাক্য — [৩]!";
-  const result = prepareBengali(source);
-  assert.equal(result.text, source);
-  assert.equal(result.textExact, true);
-  assert.equal(result.footnoteMarkersPreserved, true);
+test("never adds or drops words", () => {
+  const r = prepareBengali("বিচার দিনের মালিক [১]।");
+  assert.equal(r.text, "বিচার দিনের মালিক।");
+  assert.equal(r.textExact, true);
+});
+
+test("formats the reference with Bengali digits and a dot separator", () => {
+  assert.equal(formatReference("সূরা আল-ফাতেহা, আয়াত 3"), "সূরা আল-ফাতেহা · আয়াত ৩");
+  assert.equal(formatReference("সূরা আল-বাকারা, আয়াত ২৫৫"), "সূরা আল-বাকারা · আয়াত ২৫৫");
 });
