@@ -19,6 +19,7 @@ async function call(body) {
     method: "POST",
     headers: { "content-type": "application/json", "x-dawah-auto-secret": SECRET },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(30000),
   });
   const raw = await response.text();
   let result; try { result = JSON.parse(raw); } catch { result = { raw }; }
@@ -151,7 +152,7 @@ for (const item of items) {
         !item.card_visual_brief || !item.image_search_query) {
       throw new Error("story/source/image license gate failed");
     }
-    const photoResponse = await fetch(item.background_url);
+    const photoResponse = await fetch(item.background_url, { signal: AbortSignal.timeout(25000) });
     if (!photoResponse.ok) throw new Error("background download HTTP " + photoResponse.status);
     const contentType = (photoResponse.headers.get("content-type") || "").split(";")[0].toLowerCase();
     if (!["image/jpeg", "image/png", "image/webp"].includes(contentType)) throw new Error("unsupported background content type");
@@ -169,7 +170,7 @@ for (const item of items) {
     const signed = await call({ action: "story_upload_url", story_id: item.id, ext: "jpg" });
     const uploadUrl = SUPABASE_URL + "/storage/v1/object/upload/sign/" + signed.bucket + "/" +
       signed.path + "?token=" + encodeURIComponent(signed.token);
-    const upload = await fetch(uploadUrl, { method: "PUT", headers: { "content-type": "image/jpeg" }, body: jpg });
+    const upload = await fetch(uploadUrl, { method: "PUT", headers: { "content-type": "image/jpeg" }, body: jpg, signal: AbortSignal.timeout(25000) });
     if (!upload.ok) throw new Error("story card upload HTTP " + upload.status);
 
     const gate = {
