@@ -92,6 +92,40 @@ Deno.serve(async (req: Request) => {
     return reply({ success: true, count: items.length, items });
   }
 
+  if (body.action === "visual_review_image") {
+    const storyId = String(body.story_id ?? "");
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(storyId)) {
+      return reply({ error: "valid_story_id_required" }, 400);
+    }
+    const { data: story, error } = await supabase
+      .from("dawah_story_library")
+      .select("id,story_no,title_bn,card_hook_bn,card_visual_brief,image_mood,card_image_source_url,card_image_license,card_image_attribution,story_card_path")
+      .eq("id", storyId)
+      .eq("card_status", "ready")
+      .eq("visual_review_status", "pending")
+      .maybeSingle();
+    if (error || !story) return reply({ error: "story_card_not_found_for_visual_review" }, 404);
+    const { data: file, error: downloadError } = await supabase.storage.from("dawah-story-images").download(story.story_card_path);
+    if (downloadError || !file) return reply({ error: "story_card_download_failed" }, 502);
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (bytes.length > 2 * 1024 * 1024) return reply({ error: "story_card_too_large_for_visual_review" }, 413);
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    }
+    const base64 = btoa(binary);
+    return reply({
+      success: true,
+      story: {
+        story_id: story.id, story_no: story.story_no, title_bn: story.title_bn,
+        card_hook_bn: story.card_hook_bn, card_visual_brief: story.card_visual_brief,
+        image_mood: story.image_mood, card_image_source_url: story.card_image_source_url,
+        card_image_license: story.card_image_license, card_image_attribution: story.card_image_attribution,
+      },
+      data_url: "data:image/jpeg;base64," + base64,
+    });
+  }
+
   if (body.action === "approve_visual" || body.action === "reject_visual") {
     const storyId = String(body.story_id ?? "");
     const note = String(body.note ?? "").slice(0, 500);
