@@ -30,6 +30,15 @@ function allowedLicense(shortName: string): boolean {
     /^cc by(-sa)?\s+[0-9.]+$/.test(value);
 }
 
+function hasExcludedTerm(metadataText: string, terms: unknown): boolean {
+  if (!Array.isArray(terms)) return false;
+  const normalized = metadataText.toLowerCase();
+  return (terms as unknown[]).some((term) => {
+    const value = String(term ?? "").trim().toLowerCase();
+    return value.length >= 3 && normalized.includes(value);
+  });
+}
+
 function moodSuffix(mood: string | null): string {
   if (mood === "night") return "night sky, moonlit or low-light atmosphere, natural photography";
   if (mood === "dusk") return "dusk or golden-hour natural photography";
@@ -172,7 +181,7 @@ Deno.serve(async (req: Request) => {
 
   const { data: stories, error: listError } = await supabase
     .from("dawah_story_library")
-    .select("id,story_no,title_bn,image_search_query,image_mood,card_attempt_count")
+    .select("id,story_no,title_bn,image_search_query,image_mood,image_exclude_terms,card_attempt_count")
     .eq("review_status", "approved")
     .eq("source_verified", true)
     .in("card_status", ["not_started", "failed"])
@@ -244,7 +253,16 @@ Deno.serve(async (req: Request) => {
         for (const page of pages) {
           const info = (page.imageinfo as Array<Record<string, unknown>> | undefined)?.[0];
           if (!info) continue;
+          const pageTitle = cleanHtml(page.title);
+          if (/\\.(ogv|webm|mp4|pdf)$/i.test(pageTitle)) continue;
           const meta = (info.extmetadata ?? {}) as Record<string, unknown>;
+          const metadataText = [
+            pageTitle,
+            cleanHtml((meta.ImageDescription as Record<string, unknown> | undefined)?.value),
+            cleanHtml((meta.ObjectName as Record<string, unknown> | undefined)?.value),
+            cleanHtml((meta.Artist as Record<string, unknown> | undefined)?.value),
+          ].join(" ").toLowerCase();
+          if (hasExcludedTerm(metadataText, story.image_exclude_terms)) continue;
           const license = cleanHtml((meta.LicenseShortName as Record<string, unknown> | undefined)?.value);
           const licenseUrl = cleanHtml((meta.LicenseUrl as Record<string, unknown> | undefined)?.value);
           if (!allowedLicense(license) || !licenseUrl) continue;
@@ -310,6 +328,7 @@ Deno.serve(async (req: Request) => {
               : "";
             const metadataText = (title + " " + tags).toLowerCase();
             if (/ai[- ]generated|midjourney|stable diffusion|dall[ -]?e|synthetic image/.test(metadataText)) continue;
+            if (hasExcludedTerm(metadataText, story.image_exclude_terms)) continue;
             const originalImageUrl = String(item.url ?? "");
             const thumbnailUrl = String(item.thumbnail ?? "");
             const sourceUrl = String(item.foreign_landing_url ?? item.detail_url ?? "");

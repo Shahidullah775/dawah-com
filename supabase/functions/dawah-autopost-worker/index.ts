@@ -251,3 +251,4 @@ Deno.serve(async (req: Request) => {
     return json({ error: "worker_operation_failed", detail: String(error).slice(0, 500) }, 500);
   }
 });
+// Story photo metadata filtering is isolated in the collector; this worker retains its global automation gate.
