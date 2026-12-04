@@ -4,7 +4,7 @@
 
 ### Verified production state
 - Git-connected production project: `dawah-com-source`.
-- Latest production deployment: READY on `main`, commit `970828cbb95a97123a3a86834d9fdac4d02a51a8`.
+- Latest production deployment: READY on `main`, commit `968777c993b73283fa897e5d98228ad6fadffce4` (verified 2026-12-03).
 - Stable production alias: https://dawah-com-source.vercel.app/
 - The separate legacy project/domain `https://dawah-com.vercel.app/` is still attached to the older Vercel project. Do not transfer the domain or assume it receives updates until the owner approves a cutover.
 - The admin route is `/admin.html`. One Auth user with the admin role already exists; first-admin bootstrap is not required. Authenticated login and form submission still need owner verification.
@@ -14,7 +14,7 @@
 - Quran queue: 6,233 items pending human approval, 2 published, 1 failed/ambiguous. Quran next sequence is 3.
 - Hadith staging: all records remain pending review; none are approved or published. The staging importer now separates upstream source-file numbers from the contiguous publication sequence and accepts multiple edition variants in one source file.
 - Hadith source review still requires translator attribution, source redistribution-rights evidence, and scholarly review. Do not bulk-approve staging records.
-- The publisher and comment dispatcher remain intentionally gated because `private.dawah_settings.automation_enabled = false`. No live Facebook posting was enabled during this audit.
+- The publisher and comment dispatcher remain intentionally gated because `private.dawah_settings.automation_enabled = false` and `publishing_mode = approval`. Six publisher cron entries are active, but the worker returns `paused` while the global switch is false. No new live Facebook publishing was enabled during this audit.
 - Existing Facebook sequences 1 and 2 must not be reposted. Sequence 3 has an ambiguous historical external post reference and must be checked in the Page before retrying.
 
 ### Security and storage
@@ -41,8 +41,8 @@
 - Project ID: prj_LgnP1sDakvU3GujQQK3dwpVPUdZG
 - Repository: Shahidullah775/dawah-com
 - Branch: main
-- Preview/production-branch deployment: https://dawah-com-source.vercel.app/
-- Initial deployment: READY
+- Verified production alias: https://dawah-com-source.vercel.app/
+- Latest deployment: READY, target `production`, commit `968777c993b73283fa897e5d98228ad6fadffce4`
 - Future pushes to main automatically trigger deployments for this linked project.
 
 ## Existing public project
@@ -63,9 +63,9 @@
 - Sahih al-Bukhari: 09:00
 - Sahih Muslim: 13:45
 - Jami at-Tirmidhi: 18:15
-- All four slot records are currently enabled, with next_sequence = 1.
-- No verified content has been published yet.
-- Facebook publishing is not live. Keep automation disabled until Page credentials, publishing worker, schedule trigger, and end-to-end publication verification are complete.
+- The four slot records are enabled. `quran_stream` has `next_sequence = 3`; Bukhari, Muslim and Tirmidhi each have `next_sequence = 1`.
+- Two Quran records are already published. One legacy sequence-3 Facebook post remains under reconciliation.
+- Facebook publishing is not authorized for new posts. Keep automation disabled until owner reconciliation, editorial review, card generation and end-to-end no-publish tests are complete.
 
 ## Release checklist
 1. Review source changes in GitHub.

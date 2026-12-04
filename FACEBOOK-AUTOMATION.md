@@ -1,19 +1,19 @@
 # Dawah Facebook Automation — Current Implementation and Launch Gate
 
 Last verified: 2026-12-03  
-Target production project: `dawah-com-source` (Git-connected to this repository)  
-Current live legacy hostname: https://dawah-com.vercel.app  
-Target hostname after merge and production deployment: https://dawah-com-source.vercel.app  
+Production project: `dawah-com-source` (Git-connected to this repository)  
+Current production hostname: https://dawah-com-source.vercel.app  
+Separate legacy hostname: https://dawah-com.vercel.app (older Vercel project; not updated by this repository)  
 GitHub: https://github.com/Shahidullah775/dawah-com
 
 ## Live infrastructure
 
 - Supabase project: `hcanzohgtnzhchjnwfdw`.
-- Vercel audit: the Git-connected `dawah-com-source` project currently has preview deployments only; its project domain has no production alias yet. The separate legacy `dawah-com` project has the existing production alias `dawah-com.vercel.app` and is not the Git-connected target. Merge and verify the new project's production deployment before treating `dawah-com-source.vercel.app` as live.
+- Vercel audit (2026-12-03): the Git-connected `dawah-com-source` project has a READY deployment with target `production` on `main` commit `968777c993b73283fa897e5d98228ad6fadffce4`. The verified alias `dawah-com-source.vercel.app` is attached to that deployment. The separate legacy `dawah-com` project still owns `dawah-com.vercel.app`. The custom `dawah.com` domain is not attached to either project. Vercel metadata was verified; an external HTTP fetch was not independently completed in this audit.
 - Make Scheduled Publisher: scenario `8765714`, active. It claims an approved queue item, fetches the approved photocard URL, publishes through Facebook Pages `CreatePostWithPhotos`, records the real post ID, and confirms publication. The no-card branch releases the claim.
 - Make Comment Dispatcher: scenario `8766765`, active. It claims due comment jobs, creates Facebook Page comments, and records the actual comment IDs. The Make scenario now has error handlers: a Facebook comment-creation failure records a retry through the worker (10-minute backoff, max five attempts), while a failed confirmation replays the same returned Facebook comment ID through the idempotent finish operation. The retry path recognizes previously recorded comment IDs to avoid duplicate comments. A network timeout after Facebook creates a comment but before returning its ID remains an inherently ambiguous case; the attempt cap stops repeated retries and leaves it for manual reconciliation rather than retrying forever.
 - Facebook Page connection used by Make: connection `13348261`, status `ok`; Page ID `1474802262379886`.
-- Supabase Edge Functions for the worker, admin API, card lookup and public cards are deployed. The source-preserving caption and Bismillah-aware changes are in the current GitHub implementation branch and must pass CI and be deployed before launch.
+- Supabase Edge Functions for the worker, admin API, card lookup and public cards are deployed. The live `dawah-card-auto` endpoint is ACTIVE at version 1; the live card lookup is ACTIVE at version 4; the worker is ACTIVE at version 9; the admin API is ACTIVE at version 19. Their live versions must be compared against source after any subsequent code change.
 - Supabase Storage bucket `dawah-cards` exists and is private; PNG/JPEG uploads are allowed. Cards are shared through short-lived signed URLs.
 - The Make Publisher scenario's Facebook module is configured and connected. No new Facebook connection is currently required.
 - Publisher error handlers pass `outcome=ambiguous` to the worker if Facebook post creation or post-ID recording fails after a card URL was issued. The database then quarantines the queue item as `needs_reconciliation` instead of automatically retrying and risking a duplicate post.
@@ -106,7 +106,7 @@ Then open GitHub → Actions → Auto photo cards → Run workflow. The workflow
 
 ## Database migration ledger note
 
-The connected production database changes were applied directly through SQL and then captured as migration files in this branch. The Supabase remote migration ledger has not yet been reconciled with the new 20261203... files. Before running `supabase db push` from a local checkout, reconcile the migration history with the actual production schema; do not reset or blindly repair the production database. The new indexes, grants and function definitions are idempotent, and the legacy-content reconciliation migration becomes a no-op once its rows are verified.
+The production database has nine audit migrations recorded remotely under 20261203... versions. The repository's migration filenames/history do not yet map one-to-one to the remote ledger, and some historical applied migrations are absent from the repository. Before running `supabase db push` from a local checkout, reconcile the complete migration history with the actual production schema; do not reset or blindly repair the production database. Continue with individually reviewed migrations until that reconciliation is complete.
 
 ## Domain note
 
