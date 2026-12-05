@@ -43,7 +43,7 @@ Supabase `private.dawah_settings.automation_enabled` is currently **true** (chec
 
 One legacy text-only post for Quran sequence 3 was created on 2026-11-24 after the old card lookup returned `has_card=false`. Its post ID and Make execution evidence are recorded in a `needs_reconciliation` slot run. The sequence is blocked from retry until an owner reviews that existing post. Do not replay it.
 
-Daily target schedule (Asia/Dhaka): Quran 05:45, 16:45 and 20:45; Bukhari 09:00; Muslim 13:45; Tirmidhi 18:15. Hadith slots remain blocked by source-rights and editorial gates.
+Daily target schedule (Asia/Dhaka): Quran 05:45, 16:45 and 20:45; Bukhari 09:00; Muslim 13:45; Tirmidhi 18:15. Hadith publication status must be read from the current queue rather than this historical note; as of 2026-12-05 the queue contains three Hadith records marked `published` and one `approved` record. Do not infer that all imported Hadith data is publishable: check per-record source-rights and editorial evidence before each claim.
 
 Before enabling automation:
 1. Reconcile Quran sequence 3 against the existing Facebook post.
