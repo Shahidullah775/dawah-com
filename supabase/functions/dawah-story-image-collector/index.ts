@@ -1,4 +1,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
+import {
+  buildQueries, commonsCandidate, dhashFromRGBA, checkHistory, decideMood, extractConcepts, openverseCandidate,
+  selectBest, canonicalImageKey,
+} from "../_shared/image-intel.mjs";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -39,10 +43,28 @@ function hasExcludedTerm(metadataText: string, terms: unknown): boolean {
   });
 }
 
-function moodSuffix(mood: string | null): string {
-  if (mood === "night") return "night sky, moonlit or low-light atmosphere, natural photography";
-  if (mood === "dusk") return "dusk or golden-hour natural photography";
-  return "daylight, soft natural light, tasteful documentary photography";
+// Optional perceptual hash. Decoding is best-effort (JPEG/PNG); WebP or decode failure yields null and the
+// duplicate check then relies on canonical URL + SHA-256 only (documented limitation).
+async function perceptualHash(bytes: Uint8Array, contentType: string): Promise<string | null> {
+  try {
+    if (contentType === "image/jpeg") {
+      const jpeg = await import("npm:jpeg-js@0.4.4");
+      const img = jpeg.decode(bytes, { useTArray: true, maxMemoryUsageInMB: 256 });
+      return dhashFromRGBA(img.data, img.width, img.height);
+    }
+    if (contentType === "image/png") {
+      const mod = await import("npm:upng-js@2.1.0");
+      const UPNG = (mod as any).default ?? mod;
+      const png = UPNG.decode(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+      const rgba = new Uint8Array(UPNG.toRGBA8(png)[0]);
+      return dhashFromRGBA(rgba, png.width, png.height);
+    }
+  } catch (_) { /* fall through */ }
+  return null;
+}
+
+function missingColumn(error: { message?: string; code?: string } | null): boolean {
+  return Boolean(error && (error.code === "42703" || /column .* does not exist|schema cache/i.test(error.message ?? "")));
 }
 
 async function sha256Hex(bytes: Uint8Array): Promise<string> {
@@ -181,7 +203,7 @@ Deno.serve(async (req: Request) => {
 
   const { data: stories, error: listError } = await supabase
     .from("dawah_story_library")
-    .select("id,story_no,title_bn,image_search_query,image_mood,image_exclude_terms,card_attempt_count")
+    .select("id,story_no,title_bn,card_hook_bn,card_visual_brief,image_search_query,image_mood,image_exclude_terms,card_attempt_count")
     .eq("review_status", "approved")
     .eq("source_verified", true)
     .in("card_status", ["not_started", "failed"])
@@ -194,6 +216,28 @@ Deno.serve(async (req: Request) => {
 
   if (listError) return reply({ error: "story_queue_lookup_failed", detail: listError.message }, 500);
   if (!stories?.length) return reply({ success: true, status: "no_approved_story_images_waiting" });
+
+  // Image history from the existing story table (URL / SHA-256 already stored); dhash/category columns are
+  // used when the optional migration is present and silently skipped otherwise.
+  type Hist = { sourceUrl: string; imageUrl: string; sha256: string; dhash: string; category: string; creator: string; storyNo: number };
+  async function loadHistory(): Promise<Hist[]> {
+    let rows: Array<Record<string, unknown>> | null = null;
+    const full = await supabase.from("dawah_story_library")
+      .select("story_no,card_image_source_url,card_image_sha256,card_image_dhash,image_content_category,card_generated_at")
+      .not("card_image_path", "is", null).order("card_generated_at", { ascending: false, nullsFirst: false }).limit(120);
+    if (!full.error) rows = full.data as Array<Record<string, unknown>>;
+    else if (missingColumn(full.error)) {
+      const basic = await supabase.from("dawah_story_library")
+        .select("story_no,card_image_source_url,card_image_sha256,card_generated_at")
+        .not("card_image_path", "is", null).order("card_generated_at", { ascending: false, nullsFirst: false }).limit(120);
+      rows = (basic.data as Array<Record<string, unknown>>) ?? [];
+    }
+    return (rows ?? []).map((r) => ({
+      sourceUrl: String(r.card_image_source_url ?? ""), imageUrl: "", sha256: String(r.card_image_sha256 ?? ""),
+      dhash: String(r.card_image_dhash ?? ""), category: String(r.image_content_category ?? ""), creator: "", storyNo: Number(r.story_no ?? 0),
+    }));
+  }
+  const history = await loadHistory();
 
   const results: Array<Record<string, unknown>> = [];
   for (const story of stories) {
@@ -218,145 +262,87 @@ Deno.serve(async (req: Request) => {
     }
 
     try {
-      const rawQuery = String(story.image_search_query ?? "");
-      const baseQuery = rawQuery
-        .replace(/\\b(no people|no human figures|no portraits|symbolic|photography|photograph|documentary|atmospheric|natural)\\b/gi, " ")
-        .replace(/[;,]/g, " ")
-        .replace(/\\s+/g, " ")
-        .trim();
-      const words = baseQuery.split(/\\s+/).filter((word) => word.length >= 3 && !["the", "and", "for", "with", "from", "into"].includes(word.toLowerCase()));
-      const queryVariants = Array.from(new Set([
-        baseQuery,
-        words.slice(0, 4).join(" "),
-        words.slice(0, 3).join(" "),
-        words.slice(-2).join(" "),
-        ...words,
-      ].filter((q) => q.length >= 3)));
+      const content = {
+        type: "story", title: story.title_bn, hook: story.card_hook_bn, brief: story.card_visual_brief,
+        query: story.image_search_query, mood: story.image_mood, excludeTerms: story.image_exclude_terms,
+      };
+      const extracted = extractConcepts({ ...content, mood: decideMood({ mood: story.image_mood }) });
+      const queries = buildQueries(content, extracted).slice(0, 7);
+      const UA = { "User-Agent": "DawahComStoryImageBot/1.0 (licensed image retrieval)" };
 
-      type PhotoCandidate = { imageUrl: string; alternateImageUrl?: string; sourceUrl: string; license: string; licenseUrl: string; attribution: string };
-      const commonsCandidates: PhotoCandidate[] = [];
-
-      // Collect several reusable Commons candidates so a hotlink failure does not discard a story.
-      for (const query of queryVariants) {
+      // 1) Gather candidates from several distinct search concepts (Commons first, Openverse as a second pool).
+      const pool = new Map<string, Record<string, any>>();
+      const addCandidate = (c: Record<string, any> | null) => {
+        if (!c || !/^https:\/\//i.test(c.imageUrl) || !/^https:\/\//i.test(c.sourceUrl)) return;
+        const key = canonicalImageKey(c.sourceUrl) || canonicalImageKey(c.imageUrl);
+        if (!pool.has(key)) pool.set(key, c);
+      };
+      for (const { q } of queries) {
         const searchUrl = new URL("https://commons.wikimedia.org/w/api.php");
         searchUrl.search = new URLSearchParams({
-          action: "query", format: "json", generator: "search",
-          gsrsearch: query, gsrnamespace: "6", gsrlimit: "20",
-          prop: "imageinfo", iiprop: "url|extmetadata", iiurlwidth: "1600",
+          action: "query", format: "json", generator: "search", gsrsearch: q, gsrnamespace: "6", gsrlimit: "20",
+          prop: "imageinfo", iiprop: "url|size|extmetadata", iiurlwidth: "1600",
         }).toString();
-        const searchResponse = await fetch(searchUrl, {
-          headers: { "User-Agent": "DawahComStoryImageBot/1.0 (licensed image retrieval)" },
-        });
-        if (!searchResponse.ok) continue;
-        const payload = await searchResponse.json();
-        const pages = Object.values(payload?.query?.pages ?? {}) as Array<Record<string, unknown>>;
-        for (const page of pages) {
-          const info = (page.imageinfo as Array<Record<string, unknown>> | undefined)?.[0];
-          if (!info) continue;
-          const pageTitle = cleanHtml(page.title);
-          if (/\\.(ogv|webm|mp4|pdf)$/i.test(pageTitle)) continue;
-          const meta = (info.extmetadata ?? {}) as Record<string, unknown>;
-          const metadataText = [
-            pageTitle,
-            cleanHtml((meta.ImageDescription as Record<string, unknown> | undefined)?.value),
-            cleanHtml((meta.ObjectName as Record<string, unknown> | undefined)?.value),
-            cleanHtml((meta.Artist as Record<string, unknown> | undefined)?.value),
-          ].join(" ").toLowerCase();
-          if (hasExcludedTerm(metadataText, story.image_exclude_terms)) continue;
-          const license = cleanHtml((meta.LicenseShortName as Record<string, unknown> | undefined)?.value);
-          const licenseUrl = cleanHtml((meta.LicenseUrl as Record<string, unknown> | undefined)?.value);
-          if (!allowedLicense(license) || !licenseUrl) continue;
-          const imageUrl = String(info.thumburl ?? info.url ?? "");
-          const originalImageUrl = String(info.url ?? "");
-          const sourceUrl = String(info.descriptionurl ?? "");
-          if (!/^https:\/\//i.test(imageUrl) || !/^https:\/\//i.test(sourceUrl)) continue;
-          const artist = cleanHtml((meta.Artist as Record<string, unknown> | undefined)?.value);
-          const credit = cleanHtml((meta.Credit as Record<string, unknown> | undefined)?.value);
-          const attribution = [artist, credit, license, licenseUrl].filter(Boolean).join(" · ");
-          if (!attribution) continue;
-          commonsCandidates.push({ imageUrl, alternateImageUrl: originalImageUrl, sourceUrl, license, licenseUrl, attribution });
-          if (commonsCandidates.length >= 8) break;
-        }
-        if (commonsCandidates.length >= 8) break;
+        try {
+          const res = await fetch(searchUrl, { headers: UA });
+          if (!res.ok) continue;
+          const payload = await res.json();
+          for (const page of Object.values(payload?.query?.pages ?? {}) as Array<Record<string, unknown>>) addCandidate(commonsCandidate(page, cleanHtml));
+        } catch (_) { /* one failed search must not fail the story */ }
+      }
+      for (const { q } of queries.slice(0, 4)) {
+        const ov = new URL("https://api.openverse.org/v1/images/");
+        ov.search = new URLSearchParams({ q, license: "cc0,by,by-sa,pdm", license_type: "commercial", category: "photograph", page_size: "20", extension: "jpg,jpeg,png,webp" }).toString();
+        try {
+          const res = await fetch(ov, { headers: UA });
+          if (!res.ok) continue;
+          const payload = await res.json();
+          for (const item of (payload?.results ?? []) as Array<Record<string, unknown>>) {
+            const c = openverseCandidate(item, cleanHtml);
+            const thumb = String(c.thumbnailUrl ?? "");
+            if (/^https:\/\//i.test(thumb)) { const u = new URL(thumb); u.searchParams.set("full_size", "true"); c.imageUrl = u.toString(); }
+            addCandidate(c);
+          }
+        } catch (_) { /* continue */ }
       }
 
-      async function tryCandidates(candidates: PhotoCandidate[]) {
-        for (const candidate of candidates) {
-          const urls = [candidate.imageUrl, candidate.alternateImageUrl]
-            .filter((value, index, all): value is string => Boolean(value) && all.indexOf(value) === index);
-          for (const imageUrl of urls) {
-            const response = await fetch(imageUrl, {
-              headers: { "User-Agent": "DawahComStoryImageBot/1.0 (licensed image retrieval)", "Accept": "image/*" },
-            });
+      // 2) Score for semantic relevance / licence / quality / mood, reject unsuitable, apply history.
+      const selection = selectBest([...pool.values()], extracted, history, { category: extracted.category });
+      const ranked = (selection.evaluated as Array<Record<string, any>>).filter((e) => e.accepted).sort((a, b) => b.score - a.score);
+      if (!ranked.length) {
+        throw new Error("no_suitable_image: " + JSON.stringify(selection.log).slice(0, 380));
+      }
+
+      // 3) Download best-first; verify bytes (SHA-256 + perceptual hash) against history before committing.
+      type Downloaded = { chosen: Record<string, any>; contentType: string; bytes: Uint8Array; dhash: string | null; score: number };
+      let downloaded: Downloaded | null = null;
+      const skipped: string[] = [];
+      for (const entry of ranked.slice(0, 6)) {
+        const candidate = entry.candidate as Record<string, any>;
+        const urls = [candidate.imageUrl, candidate.originalUrl].filter((v, i, all): v is string => Boolean(v) && all.indexOf(v) === i);
+        let got: { contentType: string; bytes: Uint8Array } | null = null;
+        for (const imageUrl of urls) {
+          try {
+            const response = await fetch(imageUrl, { headers: { ...UA, Accept: "image/*" } });
             if (!response.ok) continue;
             const type = (response.headers.get("content-type") ?? "").split(";")[0].toLowerCase();
             if (!["image/jpeg", "image/png", "image/webp"].includes(type)) continue;
             const data = new Uint8Array(await response.arrayBuffer());
             if (data.length < 12000 || data.length > 12 * 1024 * 1024) continue;
-            return { chosen: candidate, contentType: type, bytes: data };
-          }
+            got = { contentType: type, bytes: data }; break;
+          } catch (_) { /* try next URL */ }
         }
-        return null;
+        if (!got) { skipped.push("download_failed"); continue; }
+        const sha = await sha256Hex(got.bytes);
+        const dh = await perceptualHash(got.bytes, got.contentType);
+        const dup = checkHistory({ ...candidate, sha256: sha, dhash: dh ?? "" }, history, { category: extracted.category });
+        if (dup.duplicate) { skipped.push(dup.kind); continue; }
+        downloaded = { chosen: candidate, contentType: got.contentType, bytes: got.bytes, dhash: dh, score: entry.score };
+        break;
       }
+      const selectionLog = { ...selection.log, queries: queries.map((x) => x.q), skipped_after_download: skipped, perceptual_hash: downloaded?.dhash ? "dhash64" : "unavailable_for_this_file" };
 
-      let downloaded = await tryCandidates(commonsCandidates);
-
-      // Openverse fallback: commercial-use CC0/CC BY/CC BY-SA/Public-Domain photographs only.
-      if (!downloaded) {
-        const openverseCandidates: PhotoCandidate[] = [];
-        for (const query of queryVariants) {
-          const openverseUrl = new URL("https://api.openverse.org/v1/images/");
-          openverseUrl.search = new URLSearchParams({
-            q: query,
-            license: "cc0,by,by-sa,pdm",
-            license_type: "commercial",
-            category: "photograph",
-            page_size: "20",
-            extension: "jpg,jpeg,png,webp",
-          }).toString();
-          const response = await fetch(openverseUrl, {
-            headers: { "User-Agent": "DawahComStoryImageBot/1.0 (open-license photo search)" },
-          });
-          if (!response.ok) continue;
-          const payload = await response.json();
-          for (const item of (payload?.results ?? []) as Array<Record<string, unknown>>) {
-            const license = String(item.license ?? "").toLowerCase();
-            if (!["cc0", "by", "by-sa", "pdm"].includes(license)) continue;
-            const title = cleanHtml(item.title);
-            const tags = Array.isArray(item.tags)
-              ? (item.tags as Array<Record<string, unknown>>).map((tag) => cleanHtml(tag.name)).join(" ")
-              : "";
-            const metadataText = (title + " " + tags).toLowerCase();
-            if (/ai[- ]generated|midjourney|stable diffusion|dall[ -]?e|synthetic image/.test(metadataText)) continue;
-            if (hasExcludedTerm(metadataText, story.image_exclude_terms)) continue;
-            const originalImageUrl = String(item.url ?? "");
-            const thumbnailUrl = String(item.thumbnail ?? "");
-            const sourceUrl = String(item.foreign_landing_url ?? item.detail_url ?? "");
-            const licenseUrl = String(item.license_url ?? "");
-            if (!/^https:\/\//i.test(originalImageUrl) || !/^https:\/\//i.test(sourceUrl) || !/^https:\/\//i.test(licenseUrl)) continue;
-            let imageUrl = originalImageUrl;
-            if (/^https:\/\//i.test(thumbnailUrl)) {
-              const proxyUrl = new URL(thumbnailUrl);
-              proxyUrl.searchParams.set("full_size", "true");
-              imageUrl = proxyUrl.toString();
-            }
-            const version = String(item.license_version ?? "").trim();
-            const licenseLabel = license === "cc0" ? "CC0" :
-              license === "pdm" ? "Public Domain Mark" :
-              license === "by-sa" ? "CC BY-SA" + (version ? " " + version : "") :
-              "CC BY" + (version ? " " + version : "");
-            const creator = cleanHtml(item.creator);
-            const attribution = cleanHtml(item.attribution) ||
-              [title, creator, licenseLabel, licenseUrl].filter(Boolean).join(" · ");
-            if (!attribution) continue;
-            openverseCandidates.push({ imageUrl, alternateImageUrl: originalImageUrl, sourceUrl, license: licenseLabel, licenseUrl, attribution });
-          }
-          if (openverseCandidates.length >= 12) break;
-        }
-        downloaded = await tryCandidates(openverseCandidates);
-      }
-
-      if (!downloaded) throw new Error("no_downloadable_wikimedia_or_openverse_photo_with_verified_license");
+      if (!downloaded) throw new Error("no_downloadable_non_duplicate_photo_after_selection: " + JSON.stringify(selectionLog).slice(0, 380));
       const { chosen, contentType, bytes } = downloaded;
             const digest = await sha256Hex(bytes);
       const ext = contentType === "image/png" ? "png" : contentType === "image/webp" ? "webp" : "jpg";
@@ -368,27 +354,37 @@ Deno.serve(async (req: Request) => {
       });
       if (uploadError) throw new Error("storage_upload_failed: " + uploadError.message);
 
-      const { error: updateError } = await supabase
-        .from("dawah_story_library")
-        .update({
-          card_image_path: path,
-          card_image_source_url: chosen.sourceUrl,
-          card_image_license: chosen.license + " — " + chosen.licenseUrl,
-          card_image_attribution: chosen.attribution,
-          card_image_sha256: digest,
-          card_status: "queued",
-          card_attempt_count: Number(story.card_attempt_count ?? 0) + 1,
-          card_next_retry_at: null,
-          card_generated_at: new Date().toISOString(),
-          publish_error: null,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", story.id)
-        .eq("review_status", "approved")
-        .eq("source_verified", true);
+      const baseUpdate: Record<string, unknown> = {
+        card_image_path: path,
+        card_image_source_url: chosen.sourceUrl,
+        card_image_license: chosen.license + " — " + chosen.licenseUrl,
+        card_image_attribution: chosen.attribution,
+        card_image_sha256: digest,
+        card_status: "queued",
+        card_attempt_count: Number(story.card_attempt_count ?? 0) + 1,
+        card_next_retry_at: null,
+        card_generated_at: new Date().toISOString(),
+        publish_error: null,
+        updated_at: new Date().toISOString(),
+      };
+      const intelUpdate = {
+        ...baseUpdate,
+        image_content_category: extracted.category,
+        image_selection_score: downloaded.score,
+        image_selection_log: selectionLog,
+        card_image_dhash: downloaded.dhash,
+        card_image_provider: chosen.provider ?? null,
+      };
+      const guard = (q: any) => q.eq("id", story.id).eq("review_status", "approved").eq("source_verified", true);
+      let { error: updateError } = await guard(supabase.from("dawah_story_library").update(intelUpdate));
+      if (missingColumn(updateError)) {
+        // Optional migration not applied yet: keep working with the original columns.
+        ({ error: updateError } = await guard(supabase.from("dawah_story_library").update(baseUpdate)));
+      }
       if (updateError) throw new Error("story_update_failed: " + updateError.message);
 
-      results.push({ story_no: story.story_no, status: "image_licensed_and_stored", license: chosen.license, sha256: digest });
+      history.unshift({ sourceUrl: chosen.sourceUrl, imageUrl: chosen.imageUrl, sha256: digest, dhash: downloaded.dhash ?? "", category: extracted.category, creator: String(chosen.creator ?? ""), storyNo: Number(story.story_no) });
+      results.push({ story_no: story.story_no, status: "image_licensed_and_stored", license: chosen.license, sha256: digest, category: extracted.category, score: downloaded.score });
     } catch (error) {
       const detail = String(error).slice(0, 500);
       const attemptCount = Number(story.card_attempt_count ?? 0) + 1;

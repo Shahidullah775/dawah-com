@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - "tools/**"
+      - "supabase/functions/_shared/**"
       - "assets/**"
       - "admin.html"
       - "index.html"
@@ -23,6 +24,9 @@ jobs:
       - name: Check renderer and browser scripts syntax
         run: |
           node --check tools/render-cards.mjs
+          node --check tools/render-story-cards.mjs
+          node --check tools/story-card-core.mjs
+          node --check tools/photo-intel-preview.mjs
           node --check assets/site.js
           node --check assets/photocard.js
       - name: Test text preservation
@@ -31,3 +35,24 @@ jobs:
         run: npm install --no-save playwright@1.49.1 && npx playwright install --with-deps chromium
       - name: Render a sample Bengali-only card without Supabase
         run: node tools/render-cards.mjs --smoke
+      - name: Test photo intelligence (classification, relevance, licence, history, mood)
+        run: node --test tools/image-intel.test.mjs
+      - name: Story renderer smoke test (legacy layout preserved)
+        run: node tools/render-story-cards.mjs --smoke
+      - name: End-to-end photo intelligence preview (selection -> render -> PNG)
+        run: node tools/photo-intel-preview.mjs
+      - name: Emit previews as base64 in the log (for reviewers who cannot download artifacts)
+        if: always()
+        run: |
+          for f in preview-output/intel/*.png; do
+            echo "@@IMG $(basename "$f") $(stat -c %s "$f")"
+            base64 -w 3000 "$f"
+            echo "@@END"
+          done
+      - name: Upload real PNG previews
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: photo-intel-previews
+          path: preview-output/intel
+          if-no-files-found: warn
