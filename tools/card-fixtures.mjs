@@ -15,7 +15,7 @@ export const FIXTURES = [
   { name: "medium-full", text: S[1] + " " + S[2], expect: { mode: "full" } },
   { name: "long-sentences", text: S.join(" ").repeat(2), expect: { mode: "excerpt", tier: 1 } },
   { name: "long-clauses-only", text: S.join(" ").replace(/[।;]/g, ",").repeat(2).replace(/,\s*$/, ""), expect: { mode: "excerpt", tier: 3 } },
-  { name: "edge-no-boundary-fallback", text: noBoundary(5).slice(0, 420), expect: { mode: "full_small" } },
+  { name: "edge-no-boundary-fallback", text: noBoundary(8).slice(0, 640), expect: { mode: "full_small" } },
   { name: "edge-impossible", text: noBoundary(60), expect: { ok: false, reason: "bengali_does_not_fit" } },
 ];
 export const REF = "সূরা নমুনা · আয়াত ১";
