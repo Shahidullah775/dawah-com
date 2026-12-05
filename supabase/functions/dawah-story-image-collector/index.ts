@@ -266,7 +266,7 @@ Deno.serve(async (req: Request) => {
         type: "story", title: story.title_bn, hook: story.card_hook_bn, brief: story.card_visual_brief,
         query: story.image_search_query, mood: story.image_mood, excludeTerms: story.image_exclude_terms,
       };
-      const extracted = extractConcepts({ ...content, mood: decideMood({ mood: story.image_mood }) } as any);
+      const extracted = extractConcepts({ ...content, mood: (decideMood as any)({ mood: story.image_mood }) } as any);
       const queries = buildQueries(content, extracted).slice(0, 7);
       const UA = { "User-Agent": "DawahComStoryImageBot/1.0 (licensed image retrieval)" };
 
