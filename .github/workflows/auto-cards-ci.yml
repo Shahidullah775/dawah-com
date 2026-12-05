@@ -23,11 +23,25 @@ jobs:
       - name: Check renderer and browser scripts syntax
         run: |
           node --check tools/render-cards.mjs
+          node --check tools/card-render-core.mjs
+          node --check tools/card-preview.mjs
+          node --check tools/card-variants.mjs
           node --check assets/site.js
           node --check assets/photocard.js
       - name: Test text preservation
-        run: node --test tools/card-text.test.mjs
+        run: node --test tools/card-text.test.mjs tools/caption.test.mjs
       - name: Install Playwright for offline smoke test
         run: npm install --no-save playwright@1.49.1 && npx playwright install --with-deps chromium
       - name: Render a sample Bengali-only card without Supabase
         run: node tools/render-cards.mjs --smoke
+      - name: Real-render QA with fixtures (production renderer) and design alternatives
+        run: |
+          node tools/card-preview.mjs --out preview-output
+          node tools/card-variants.mjs --out preview-output
+      - name: Upload real PNG previews
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: card-previews
+          path: preview-output
+          if-no-files-found: warn
