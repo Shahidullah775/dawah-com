@@ -6,7 +6,7 @@
 
 - Current live legacy website: https://dawah-com.vercel.app/
 - Current legacy admin: https://dawah-com.vercel.app/admin.html
-- New Git-connected project target: https://dawah-com-source.vercel.app/ (preview deployments only until PR #8 is merged and a production deployment is verified)
+- Current Git-connected site: https://dawah-com-source.vercel.app/ (Vercel reports a READY production deployment on `main`; verify the alias after each production release)
 - New admin after deployment: https://dawah-com-source.vercel.app/admin.html
 - New Quran page: https://dawah-com-source.vercel.app/quran.html
 - New Hadith page: https://dawah-com-source.vercel.app/hadith.html
@@ -14,7 +14,7 @@
 - New sources and licenses: https://dawah-com-source.vercel.app/sources.html
 - New archive: https://dawah-com-source.vercel.app/archive.html
 
-The Git-connected `dawah-com-source` project currently has preview deployments only and no production alias. The separate legacy `dawah-com` project currently owns `dawah-com.vercel.app`. `dawah.com` is not attached to either project and currently leads to a domain-parking page.
+The `dawah-com-source` Vercel project has the `dawah-com-source.vercel.app` domain attached and a READY production deployment on `main` (latest checked 2026-12-05). The separate legacy `dawah-com` project and any custom-domain routing should be treated independently; do not migrate or detach domains without verifying ownership and DNS.
 
 ## Stack
 
@@ -39,19 +39,19 @@ See [CONTENT-SOURCES.md](CONTENT-SOURCES.md) and the public [sources page](https
 
 The Make Scheduled Publisher scenario (`8765714`) and Comment Dispatcher scenario (`8766765`) are active and have a healthy Facebook Pages connection. The Publisher has a guarded photocard route: it publishes only when an approved, source-current card has a signed image URL; if the card is unavailable, it releases the queue claim instead of publishing text-only content.
 
-Supabase `private.dawah_settings.automation_enabled` is intentionally **false**. Therefore scheduled worker calls return `paused`; a successful Make run is not proof of a Facebook post. The system is not authorized for new live publishing yet.
+Supabase `private.dawah_settings.automation_enabled` is currently **true** (checked 2026-12-05). The Scheduled Publisher (`8765714`) and Comment Queue Dispatcher (`8766765`) are active; the separate Story Publisher (`8980319`) remains inactive to avoid duplicate publishing paths. The Make scenarios use webhook triggers, so their `nextExec` timestamps are not a reliable daily schedule indicator. Verify the Supabase cron schedule and worker gates before changing any schedule or publishing state. A successful Make run is not proof of a Facebook post: confirm the database publication record and external post ID. Two Quran records remain in `needs_reconciliation`; do not retry or repost them until the existing Facebook posts are verified.
 
 One legacy text-only post for Quran sequence 3 was created on 2026-11-24 after the old card lookup returned `has_card=false`. Its post ID and Make execution evidence are recorded in a `needs_reconciliation` slot run. The sequence is blocked from retry until an owner reviews that existing post. Do not replay it.
 
-Daily target schedule (Asia/Dhaka): Quran 05:45, 16:45 and 20:45; Bukhari 09:00; Muslim 13:45; Tirmidhi 18:15. Hadith slots remain blocked by source-rights and editorial gates.
+Daily target schedule (Asia/Dhaka): Quran 05:45, 16:45 and 20:45; Bukhari 09:00; Muslim 13:45; Tirmidhi 18:15. Hadith publication status must be read from the current queue rather than this historical note; as of 2026-12-05 the queue contains three Hadith records marked `published` and one `approved` record. Do not infer that all imported Hadith data is publishable: check per-record source-rights and editorial evidence before each claim.
 
-Before enabling automation:
-1. Reconcile Quran sequence 3 against the existing Facebook post.
-2. Complete human review of the next Quran translations, footnotes and references.
-3. Resolve Hadith rights, translator and numbering evidence or keep Hadith publishing disabled.
-4. Merge/deploy the current source-preserving code and verify deployed Edge Function versions.
-5. Run a no-publish end-to-end test of cards, signed URLs, claim/release, comment dispatch and retry recovery.
-6. Obtain explicit authorization for one controlled Facebook test post.
+Current operational safeguards / follow-up:
+1. Reconcile the two Quran records currently marked `needs_reconciliation` against their existing Facebook posts; never retry/repost them while unresolved.
+2. Verify current Quran translation, footnote and reference evidence for each item before approval.
+3. Verify Hadith rights, translator and numbering evidence per record; never treat imported data as globally publishable.
+4. Verify deployed Edge Function versions against the Git source before changing worker behavior.
+5. Run a no-publish end-to-end test of cards, signed URLs, claim/release, comment dispatch and retry recovery after material code changes.
+6. Obtain explicit owner approval before any live Facebook test post or change to publishing schedules.
 
 See [FACEBOOK-AUTOMATION.md](FACEBOOK-AUTOMATION.md).
 
