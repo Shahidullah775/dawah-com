@@ -38,6 +38,14 @@ jobs:
         run: |
           node tools/card-preview.mjs --out preview-output
           node tools/card-variants.mjs --out preview-output
+      - name: Emit previews as base64 in the log (for reviewers who cannot download artifacts)
+        if: always()
+        run: |
+          for f in preview-output/*.png; do
+            echo "@@IMG $(basename "$f") $(stat -c %s "$f")"
+            base64 -w 3000 "$f"
+            echo "@@END"
+          done
       - name: Upload real PNG previews
         if: always()
         uses: actions/upload-artifact@v4
