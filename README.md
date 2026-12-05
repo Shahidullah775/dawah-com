@@ -39,7 +39,7 @@ See [CONTENT-SOURCES.md](CONTENT-SOURCES.md) and the public [sources page](https
 
 The Make Scheduled Publisher scenario (`8765714`) and Comment Dispatcher scenario (`8766765`) are active and have a healthy Facebook Pages connection. The Publisher has a guarded photocard route: it publishes only when an approved, source-current card has a signed image URL; if the card is unavailable, it releases the queue claim instead of publishing text-only content.
 
-Supabase `private.dawah_settings.automation_enabled` is intentionally **false**. Therefore scheduled worker calls return `paused`; a successful Make run is not proof of a Facebook post. The system is not authorized for new live publishing yet.
+Supabase `private.dawah_settings.automation_enabled` is currently **true** (checked 2026-12-05). The Scheduled Publisher (`8765714`) and Comment Queue Dispatcher (`8766765`) are active; the separate Story Publisher (`8980319`) remains inactive to avoid duplicate publishing paths. The Make scenarios use webhook triggers, so their `nextExec` timestamps are not a reliable daily schedule indicator. Verify the Supabase cron schedule and worker gates before changing any schedule or publishing state. A successful Make run is not proof of a Facebook post: confirm the database publication record and external post ID. Two Quran records remain in `needs_reconciliation`; do not retry or repost them until the existing Facebook posts are verified.
 
 One legacy text-only post for Quran sequence 3 was created on 2026-11-24 after the old card lookup returned `has_card=false`. Its post ID and Make execution evidence are recorded in a `needs_reconciliation` slot run. The sequence is blocked from retry until an owner reviews that existing post. Do not replay it.
 
