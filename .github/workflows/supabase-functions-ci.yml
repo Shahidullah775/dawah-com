@@ -6,6 +6,8 @@ on:
       - "supabase/functions/dawah-card-for-post/**"
       - "supabase/functions/dawah-card-auto/**"
       - "supabase/functions/dawah-story-image-collector/**"
+      - "supabase/functions/_shared/**"
+      - "tools/image-intel*"
       - "supabase/functions/dawah-story-publish-worker/**"
       - "supabase/functions/dawah-hadith-arabic-collector/**"
       - "supabase/functions/dawah-quran-source-importer/**"
@@ -33,7 +35,10 @@ jobs:
             supabase/functions/dawah-one-shot-card-upload/index.ts \
             supabase/functions/dawah-autopost-worker/index.ts \
             supabase/functions/dawah-public-cards/index.ts \
-            supabase/functions/dawah-quran-auto-collector/index.ts
+            supabase/functions/dawah-quran-auto-collector/index.ts \
+            supabase/functions/dawah-story-image-collector/index.ts
+      - name: Test photo intelligence (selection, licence, history, mood)
+        run: node --test tools/image-intel.test.mjs
       - name: Test multi-record hadith import and sequence handling
         run: node --test tools/hadith-import.test.mjs
       - name: Verify publisher and comment recovery operations remain wired
