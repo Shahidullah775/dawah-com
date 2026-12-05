@@ -86,8 +86,7 @@ for (const sc of S) {
       const item = { title_bn: sc.content.title, card_hook_bn: sc.content.hook, image_mood: extracted.mood };
       const after = await renderStoryCard(page, item, BG[c.bg], { template, mood: extracted.mood });
       if (!after.ok || !after.noTruncation || !after.fontOk) fails.push(`${sc.id}: render failed ${JSON.stringify(after)}`);
-      else if (!after.drawn.includes(sc.content.hook.split(/\s+/)[0])) { /* hook is wrapped; verify verbatim below */ }
-      if (after.ok && after.drawn.filter((t) => sc.content.hook.includes(t)).join(" ").replace(/\s+/g, " ") !== sc.content.hook.replace(/\s+/g, " ")) fails.push(`${sc.id}: hook text not drawn verbatim`);
+      if (after.ok && after.hookText.join(" ").replace(/\s+/g, " ") !== sc.content.hook.replace(/\s+/g, " ")) fails.push(`${sc.id}: hook text not drawn verbatim`);
       row.template = template; row.pngBytes = await shot(`after-${sc.id}-${template}`); row.rendered = true;
       row.licence = { license: c.license, licenseUrl: c.licenseUrl, creator: c.creator, sourceUrl: c.sourceUrl };
       // BEFORE: legacy behaviour = first candidate with an allowed licence wins, legacy template, no mood/relevance check

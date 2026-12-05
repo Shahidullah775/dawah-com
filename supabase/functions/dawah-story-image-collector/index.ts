@@ -68,7 +68,7 @@ function missingColumn(error: { message?: string; code?: string } | null): boole
 }
 
 async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  const digest = await crypto.subtle.digest("SHA-256", bytes as unknown as BufferSource);
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
@@ -266,7 +266,7 @@ Deno.serve(async (req: Request) => {
         type: "story", title: story.title_bn, hook: story.card_hook_bn, brief: story.card_visual_brief,
         query: story.image_search_query, mood: story.image_mood, excludeTerms: story.image_exclude_terms,
       };
-      const extracted = extractConcepts({ ...content, mood: decideMood({ mood: story.image_mood }) });
+      const extracted = extractConcepts({ ...content, mood: decideMood({ mood: story.image_mood }) } as any);
       const queries = buildQueries(content, extracted).slice(0, 7);
       const UA = { "User-Agent": "DawahComStoryImageBot/1.0 (licensed image retrieval)" };
 

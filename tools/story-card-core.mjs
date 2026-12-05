@@ -142,6 +142,6 @@ export async function renderStoryCard(page, item, photoDataUrl, opts = {}) {
     });
     if (overlaps) return { ok: false, reason: "text_blocks_overlap" };
 
-    return { ok: true, fontOk, hookLines: lines.length, hookFontPx: fontSize, noTruncation: true, template, mood, drawn: drawn.map((d) => d.text) };
+    return { ok: true, fontOk, hookLines: lines.length, hookFontPx: fontSize, noTruncation: true, template, mood, hookText: lines, drawn: drawn.map((d) => d.text) };
   }, { item, photoDataUrl, SIZE, template, mood, treatment });
 }
