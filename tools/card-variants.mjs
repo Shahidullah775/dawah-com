@@ -18,8 +18,9 @@ async function variant(kind, text, excerpt, ref, credit) {
     const c = document.getElementById("c"), x = c.getContext("2d");
     const F = (w, px) => w + " " + px + 'px "Hind Siliguri"';
     const GREEN = "#1f5c46", INK = "#1c2b24", MUTED = "#5b6d64";
+    const glue = (words) => { const o = []; for (const w of words) { if (o.length && /^\[[০-৯0-9]+\][।,;:.!?]*$/.test(w)) o[o.length - 1] += " " + w; else o.push(w); } return o; };
     function fit(value, W, minPx, maxPx, maxH, lh, align) {
-      const words = value.split(" ");
+      const words = glue(value.split(" "));
       for (let px = maxPx; px >= minPx; px -= 2) {
         x.font = F(400, px); const lines = []; let cur = "";
         for (const w of words) { const t = cur ? cur + " " + w : w; if (x.measureText(t).width <= W) cur = t; else { if (cur) lines.push(cur); cur = w; } }

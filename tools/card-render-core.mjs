@@ -37,8 +37,10 @@ export async function render(page, bengali, ref, credit, tiers = [], footerUrl =
     x.strokeStyle = "#d7e4dc"; x.lineWidth = 2;
     x.beginPath(); x.moveTo(SIZE / 2 - 95, 170); x.lineTo(SIZE / 2 + 95, 170); x.stroke();
 
+    // keep a footnote marker such as [১] on the same line as the word it follows (layout only; text unchanged)
+    const glue = (words) => { const o = []; for (const w of words) { if (o.length && /^\[[০-৯0-9]+\][।,;:.!?]*$/.test(w)) o[o.length - 1] += " " + w; else o.push(w); } return o; };
     function fitBlock(value, minPx, maxPx, top, bottom, lineFactor) {
-      const words = value.split(" ");
+      const words = glue(value.split(" "));
       for (let px = maxPx; px >= minPx; px -= 2) {
         x.font = FB(400, px);
         const lines = []; let current = "";

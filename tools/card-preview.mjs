@@ -44,6 +44,7 @@ for (const f of FIXTURES) {
   check(f.name + ": mode " + f.expect.mode, r.mode === f.expect.mode, "got " + r.mode);
   check(f.name + ": no Arabic on card", !r.drawn.some((d) => /[؀-ۿ]/.test(d.text)));
   check(f.name + ": wrapped lines rejoin to the shown text", r.lines.join(" ") === r.shown, r.lines.join(" | "));
+  check(f.name + ": no line starts with a detached footnote marker", !r.lines.some((l) => /^\[[০-৯0-9]+\]/.test(l)), r.lines.join(" | "));
   if (r.mode === "excerpt") {
     check(f.name + ": excerpt is an exact leading part", isVerbatimExcerpt(f.text, r.shown));
     check(f.name + ": excerpt ends with ellipsis suffix", r.shown.endsWith(EXCERPT_SUFFIX));
