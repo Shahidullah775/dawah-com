@@ -6,7 +6,7 @@
 
 - Current live legacy website: https://dawah-com.vercel.app/
 - Current legacy admin: https://dawah-com.vercel.app/admin.html
-- New Git-connected project target: https://dawah-com-source.vercel.app/ (preview deployments only until PR #8 is merged and a production deployment is verified)
+- Current Git-connected site: https://dawah-com-source.vercel.app/ (Vercel reports a READY production deployment on `main`; verify the alias after each production release)
 - New admin after deployment: https://dawah-com-source.vercel.app/admin.html
 - New Quran page: https://dawah-com-source.vercel.app/quran.html
 - New Hadith page: https://dawah-com-source.vercel.app/hadith.html
@@ -14,7 +14,7 @@
 - New sources and licenses: https://dawah-com-source.vercel.app/sources.html
 - New archive: https://dawah-com-source.vercel.app/archive.html
 
-The Git-connected `dawah-com-source` project currently has preview deployments only and no production alias. The separate legacy `dawah-com` project currently owns `dawah-com.vercel.app`. `dawah.com` is not attached to either project and currently leads to a domain-parking page.
+The `dawah-com-source` Vercel project has the `dawah-com-source.vercel.app` domain attached and a READY production deployment on `main` (latest checked 2026-12-05). The separate legacy `dawah-com` project and any custom-domain routing should be treated independently; do not migrate or detach domains without verifying ownership and DNS.
 
 ## Stack
 
@@ -45,13 +45,13 @@ One legacy text-only post for Quran sequence 3 was created on 2026-11-24 after t
 
 Daily target schedule (Asia/Dhaka): Quran 05:45, 16:45 and 20:45; Bukhari 09:00; Muslim 13:45; Tirmidhi 18:15. Hadith publication status must be read from the current queue rather than this historical note; as of 2026-12-05 the queue contains three Hadith records marked `published` and one `approved` record. Do not infer that all imported Hadith data is publishable: check per-record source-rights and editorial evidence before each claim.
 
-Before enabling automation:
-1. Reconcile Quran sequence 3 against the existing Facebook post.
-2. Complete human review of the next Quran translations, footnotes and references.
-3. Resolve Hadith rights, translator and numbering evidence or keep Hadith publishing disabled.
-4. Merge/deploy the current source-preserving code and verify deployed Edge Function versions.
-5. Run a no-publish end-to-end test of cards, signed URLs, claim/release, comment dispatch and retry recovery.
-6. Obtain explicit authorization for one controlled Facebook test post.
+Current operational safeguards / follow-up:
+1. Reconcile the two Quran records currently marked `needs_reconciliation` against their existing Facebook posts; never retry/repost them while unresolved.
+2. Verify current Quran translation, footnote and reference evidence for each item before approval.
+3. Verify Hadith rights, translator and numbering evidence per record; never treat imported data as globally publishable.
+4. Verify deployed Edge Function versions against the Git source before changing worker behavior.
+5. Run a no-publish end-to-end test of cards, signed URLs, claim/release, comment dispatch and retry recovery after material code changes.
+6. Obtain explicit owner approval before any live Facebook test post or change to publishing schedules.
 
 See [FACEBOOK-AUTOMATION.md](FACEBOOK-AUTOMATION.md).
 
