@@ -71,18 +71,29 @@ Deno.serve(async (req) => {
           !/^[a-f0-9]{64}$/i.test(String(b.sha256 ?? ""))) return json({ error: "bad_input" }, 400);
       const required = ["ok","source_verified","license_valid","hook_nonempty","no_truncation","bengali_font_loaded","visual_brief_present"];
       if (!required.every((key) => gate[key] === true)) return json({ error: "story_card_gate_failed" }, 422);
+      const reviewedAt = new Date().toISOString();
       const { data, error } = await admin.from("dawah_story_library")
         .update({
           story_card_path: cardPath,
           story_card_sha256: String(b.sha256).toLowerCase(),
           card_status: "ready",
-          card_generated_at: new Date().toISOString(),
+          // Automated review replaces per-story manual approval only after the
+          // renderer's full gate passes and the selected image has reusable
+          // rights evidence plus attribution metadata.
+          visual_review_status: "approved",
+          visual_reviewed_at: reviewedAt,
+          visual_review_note: "Automated gate passed: verified source, reusable image license and attribution, complete Bengali card, font loaded, no truncation, and visual brief present.",
+          card_generated_at: reviewedAt,
           publish_error: null,
-          updated_at: new Date().toISOString(),
+          updated_at: reviewedAt,
         })
         .eq("id", storyId).eq("review_status", "approved").eq("source_verified", true)
-        .not("card_image_path", "is", null).in("card_status", ["queued","failed"])
-        .select("id,story_no,card_status,publish_status,scheduled_at").maybeSingle();
+        .not("card_image_path", "is", null)
+        .not("card_image_source_url", "is", null)
+        .not("card_image_license", "is", null)
+        .not("card_image_attribution", "is", null)
+        .in("card_status", ["queued","failed"])
+        .select("id,story_no,card_status,visual_review_status,publish_status,scheduled_at").maybeSingle();
       if (error) throw error;
       if (!data) return json({ error: "story_not_eligible_for_card_commit" }, 409);
       return json({ success: true, story: data });
