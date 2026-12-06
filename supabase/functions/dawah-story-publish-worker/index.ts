@@ -51,14 +51,20 @@ Deno.serve(async (req: Request) => {
 
       const now = new Date().toISOString();
       const { data: candidate, error: lookupError } = await supabase.from("dawah_story_library")
-        .select("id,story_no,title_bn,story_slot_time,scheduled_at,facebook_caption_bn,source_name,source_reference,source_url,card_image_attribution,card_image_license,story_card_path")
+        .select("id,story_no,title_bn,story_slot_time,scheduled_at,facebook_caption_bn,source_name,source_reference,source_url,card_image_attribution,card_image_source_url,card_image_license,story_card_path")
         .eq("publish_status", "scheduled")
         .eq("review_status", "approved")
         .eq("source_verified", true)
         .eq("card_status", "ready")
+        .eq("visual_review_status", "approved")
         .eq("story_slot_time", slot)
         .lte("scheduled_at", now)
         .not("story_card_path", "is", null)
+        .not("story_card_sha256", "is", null)
+        .not("card_image_path", "is", null)
+        .not("card_image_source_url", "is", null)
+        .not("card_image_license", "is", null)
+        .not("card_image_attribution", "is", null)
         .order("scheduled_at", { ascending: true })
         .limit(1)
         .maybeSingle();
@@ -76,7 +82,8 @@ Deno.serve(async (req: Request) => {
         })
         .eq("id", candidate.id)
         .eq("publish_status", "scheduled")
-        .select("id,story_no,facebook_caption_bn,source_name,source_reference,source_url,card_image_attribution,card_image_license,story_card_path")
+        .eq("visual_review_status", "approved")
+        .select("id,story_no,facebook_caption_bn,source_name,source_reference,source_url,card_image_attribution,card_image_source_url,card_image_license,story_card_path")
         .maybeSingle();
       if (claimError) throw claimError;
       if (!claimed) return json({ status: "empty", reason: "claim_race_lost", slot_time: slot });
@@ -122,11 +129,24 @@ Deno.serve(async (req: Request) => {
         .eq("id", storyId)
         .eq("publish_status", "claimed")
         .eq("story_publish_claim_token", claimToken)
-        .select("id,story_no,publish_status,facebook_post_id,published_at")
+        .select("id,story_no,publish_status,facebook_post_id,published_at,author_name,book_title")
         .maybeSingle();
       if (error) throw error;
       if (!data) return json({ error: "claim_not_found_or_already_completed" }, 409);
-      return json({ success: true, story: data });
+
+      // Queue the required author/book-only first comment after the Facebook post is confirmed.
+      // Comment queue failure must never cause a second Facebook story post.
+      const { data: commentQueue, error: commentQueueError } = await supabase.rpc(
+        "dawah_enqueue_story_attribution_comment",
+        { p_story_id: storyId, p_facebook_post_id: postId },
+      );
+      return json({
+        success: true,
+        story: data,
+        attribution_comment_queued: !commentQueueError && commentQueue?.success === true && Number(commentQueue?.queued ?? 0) > 0,
+        attribution_comment_skipped: commentQueue?.skipped ?? null,
+        attribution_comment_error: commentQueueError ? String(commentQueueError.message ?? commentQueueError).slice(0, 300) : null,
+      });
     }
 
     if (body.op === "reconcile_story_post") {
