@@ -25,7 +25,7 @@ create table if not exists public.dawah_story_sources (
     not rights_verified or (
       rights_basis <> 'unknown'
       and nullif(trim(rights_evidence), '') is not null
-      and rights_evidence_url ~ '^https://'
+      and coalesce(rights_evidence_url ~ '^https://', false)
     )
   ),
   constraint story_feed_url_https check (feed_url is null or feed_url ~ '^https://'),
@@ -60,7 +60,7 @@ create table if not exists public.dawah_story_candidates (
     full_text is null or (
       rights_verified
       and rights_basis in ('public_domain', 'cc_by', 'cc_by_sa', 'permission_granted')
-      and rights_evidence_url ~ '^https://'
+      and coalesce(rights_evidence_url ~ '^https://', false)
     )
   )
 );
@@ -109,12 +109,17 @@ begin
      or s.publish_status <> 'published'
      or s.facebook_post_id <> p_facebook_post_id
      or s.source_verified is not true
-     or nullif(btrim(coalesce(s.author_name,'')), '') is null
-     or nullif(btrim(coalesce(s.book_title,'')), '') is null
      or nullif(btrim(coalesce(s.card_image_source_url,'')), '') is null
      or nullif(btrim(coalesce(s.card_image_license,'')), '') is null
      or nullif(btrim(coalesce(s.card_image_attribution,'')), '') is null then
-    raise exception 'published_story_with_verified_rights_and_author_book_required';
+    raise exception 'published_story_with_verified_source_and_image_rights_required';
+  end if;
+
+  -- Legacy posts without structured author/book metadata are safely skipped;
+  -- they must not break confirmation of a Facebook post already created.
+  if nullif(btrim(coalesce(s.author_name,'')), '') is null
+     or nullif(btrim(coalesce(s.book_title,'')), '') is null then
+    return jsonb_build_object('success', true, 'queued', 0, 'skipped', 'author_book_metadata_missing');
   end if;
 
   -- User requirement: the first comment contains ONLY author and book title.
