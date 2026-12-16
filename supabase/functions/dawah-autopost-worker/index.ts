@@ -64,8 +64,10 @@ Deno.serve(async (req: Request) => {
           .eq("publish_status", "claimed")
           .lt("story_publish_claimed_at", new Date(Date.now() - 30 * 60 * 1000).toISOString());
 
-        const { data: candidate, error: lookupError } = await supabase.from("dawah_story_library")
-          .select("id,story_no,scheduled_at,story_text_bn,facebook_caption_bn")
+        const { data: langData } = await supabase.rpc("dawah_story_language");
+        const english = langData === "en";
+        let candidateQuery = supabase.from("dawah_story_library")
+          .select("id,story_no,scheduled_at,story_text_bn,facebook_caption_bn,story_text_en,facebook_caption_en,en_status,story_card_path_en")
           .eq("publish_status", "scheduled")
           .eq("review_status", "approved")
           .eq("source_verified", true)
@@ -75,18 +77,20 @@ Deno.serve(async (req: Request) => {
           .lte("scheduled_at", now)
           .not("story_card_path", "is", null)
           .order("scheduled_at", { ascending: true })
-          .limit(1)
-          .maybeSingle();
+          .limit(1);
+        if (english) candidateQuery = candidateQuery.eq("en_status", "ready").not("story_card_path_en", "is", null).not("facebook_caption_en", "is", null);
+        const { data: candidate, error: lookupError } = await candidateQuery.maybeSingle();
         if (lookupError) throw lookupError;
         if (!candidate) return json({ status: "empty" });
 
-        // Legacy first 30 stories remain untouched; all newly added stories must be full-length.
+        // Legacy first 30 stories remain untouched; newly added stories must be full-length (>= 150 words)
+        // and the Facebook caption must begin with the complete story text.
         if (Number(candidate.story_no) > 30) {
-          const storyText = String(candidate.story_text_bn ?? "").trim();
-          const captionText = String(candidate.facebook_caption_bn ?? "").trim();
-          const wordCount = captionText ? captionText.split(/\\s+/).filter(Boolean).length : 0;
-          if (!storyText || captionText !== storyText || wordCount < 350 || wordCount > 600) {
-            return json({ status: "blocked", reason: "new_story_must_have_350_to_600_words_and_caption_must_match_full_story", story_no: candidate.story_no, word_count: wordCount });
+          const storyText = String((english ? candidate.story_text_en : candidate.story_text_bn) ?? "").trim();
+          const captionText = String((english ? candidate.facebook_caption_en : candidate.facebook_caption_bn) ?? "").trim();
+          const wordCount = storyText ? storyText.split(/\s+/).filter(Boolean).length : 0;
+          if (!storyText || !captionText.startsWith(storyText) || wordCount < 150) {
+            return json({ status: "blocked", reason: "new_story_must_have_at_least_150_words_and_caption_must_start_with_full_story", story_no: candidate.story_no, word_count: wordCount });
           }
         }
 

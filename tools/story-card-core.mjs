@@ -13,10 +13,11 @@ export const HTML = '<!doctype html><meta charset="utf-8">' +
 export async function renderStoryCard(page, item, photoDataUrl, opts = {}) {
   const template = opts.template ?? "editorial_bottom";
   const mood = opts.mood ?? item.image_mood ?? "day";
+  const lang = opts.lang === "en" ? "en" : "bn";
   const treatment = treatmentFor(mood);
-  return page.evaluate(async ({ item, photoDataUrl, SIZE, template, mood, treatment }) => {
-    const hook = String(item.card_hook_bn || item.title_bn || "").trim();
-    const title = String(item.title_bn || "").trim();
+  return page.evaluate(async ({ item, photoDataUrl, SIZE, template, mood, treatment, lang }) => {
+    const hook = String(lang === "en" ? (item.card_hook_en || item.title_en) : (item.card_hook_bn || item.title_bn) || "").trim();
+    const title = String((lang === "en" ? item.title_en : item.title_bn) || "").trim();
     if (!hook) return { ok: false, reason: "story_hook_missing" };
     await document.fonts.load('600 56px "Hind Siliguri"', hook);
     await document.fonts.load('500 30px "Hind Siliguri"', title);
@@ -113,7 +114,7 @@ export async function renderStoryCard(page, item, photoDataUrl, opts = {}) {
 
     ctx.fillStyle = "rgba(255,255,255,0.9)";
     ctx.font = '500 26px "Hind Siliguri"';
-    ctx.fillText("ইসলামিক গল্প", anchorX, labelY);
+    ctx.fillText(lang === "en" ? "ISLAMIC STORY" : "ইসলামিক গল্প", anchorX, labelY);
     if (leftAlign) { ctx.fillStyle = "rgba(255,255,255,0.8)"; ctx.fillRect(pad - 28, hookTop, 4, blockH); ctx.fillStyle = "rgba(255,255,255,0.9)"; }
 
     ctx.font = `600 ${fontSize}px "Hind Siliguri"`;
@@ -143,5 +144,5 @@ export async function renderStoryCard(page, item, photoDataUrl, opts = {}) {
     if (overlaps) return { ok: false, reason: "text_blocks_overlap" };
 
     return { ok: true, fontOk, hookLines: lines.length, hookFontPx: fontSize, noTruncation: true, template, mood, hookText: lines, drawn: drawn.map((d) => d.text) };
-  }, { item, photoDataUrl, SIZE, template, mood, treatment });
+  }, { item, photoDataUrl, SIZE, template, mood, treatment, lang });
 }

@@ -98,6 +98,39 @@ Deno.serve(async (req) => {
       if (!data) return json({ error: "story_not_eligible_for_card_commit" }, 409);
       return json({ success: true, story: data });
     }
+    if (b.action === "story_en_pending") {
+      const { data: rows, error } = await admin.rpc("dawah_story_en_card_candidates", { p_limit: Math.max(1, Math.min(Number(b.limit) || 2, 3)) });
+      if (error) throw error;
+      const items = [];
+      for (const row of rows ?? []) {
+        const { data: meta, error: metaError } = await admin.from("dawah_story_library")
+          .select("title_bn,card_hook_bn,card_visual_brief,image_search_query,card_image_sha256,image_mood")
+          .eq("id", row.id).maybeSingle();
+        if (metaError || !meta) throw metaError ?? new Error("story_meta_missing");
+        const { data: signed, error: signError } = await admin.storage.from(STORY_BUCKET).createSignedUrl(row.card_image_path, 900);
+        if (signError || !signed?.signedUrl) throw signError ?? new Error("story_image_sign_failed");
+        items.push({ ...meta, ...row, background_url: signed.signedUrl });
+      }
+      return json({ items });
+    }
+    if (b.action === "story_en_upload_url") {
+      const storyId = String(b.story_id ?? "");
+      if (!ID_RE.test(storyId) || b.ext !== "jpg") return json({ error: "bad_input" }, 400);
+      const path = `story-cards-en/${storyId}/${crypto.randomUUID()}.jpg`;
+      const { data, error } = await admin.storage.from(STORY_BUCKET).createSignedUploadUrl(path);
+      if (error || !data) throw error ?? new Error("story_en_upload_url");
+      return json({ path, token: data.token, bucket: STORY_BUCKET });
+    }
+    if (b.action === "story_en_commit") {
+      const storyId = String(b.story_id ?? "");
+      if (!ID_RE.test(storyId) || !/^[a-f0-9]{64}$/i.test(String(b.sha256 ?? ""))) return json({ error: "bad_input" }, 400);
+      const { data, error } = await admin.rpc("dawah_story_en_card_commit", {
+        p_story_id: storyId, p_path: String(b.card_path ?? ""), p_sha256: String(b.sha256).toLowerCase(),
+        p_gate: b.gate ?? {}, p_title: String(b.title ?? ""), p_hook: String(b.hook ?? ""),
+      });
+      if (error) return json({ error: "commit_refused", detail: error.message }, 422);
+      return json(data);
+    }
     if (b.action === "story_fail") {
       const storyId = String(b.story_id ?? "");
       if (!ID_RE.test(storyId)) return json({ error: "bad_input" }, 400);
